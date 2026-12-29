@@ -25,6 +25,12 @@ Select your commando with C and press Q to aim their ability. Left-click to depl
 | Ordos | Cipher | EMP interrupts nearby enemy vehicles, aircraft and defense towers. |
 | Atreides | Mara | Field aid restores health to nearby friendly troops and vehicles. |
 
+## Building scale
+
+Open **Field guide → Foundations** to compare buildings across all four factions on the same grid. A single concrete slab is 48 × 48 world units. Placement shows the pad, the stopping point and an arrow along the exit lane.
+
+See the [building and artwork standard](tools/foundations.md) for footprints, asset references, anchors and docking rules.
+
 ## Development
 
 See the [skirmish brief](tools/skirmish-brief.md) for the current design and acceptance checks.

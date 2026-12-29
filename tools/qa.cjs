@@ -5,6 +5,75 @@ let code=fs.readFileSync('dist/maps.js','utf8')+part('const W=','let sprites;')+
 const noop=()=>{},msg=noop,beep=noop,cue=noop,sync=noop,makeCrystals=noop,openDialog=noop,$=()=>({style:{},textContent:''}),canvas=(w,h)=>({getContext:()=>({createImageData:()=>({data:new Uint8Array(w*h*4)}),putImageData:noop})}),document={body:{classList:{toggle:noop}}},armAudio=noop,confirmOrder=noop,playVoice=noop,stamp=noop,hd=true;
 const qa="function select(arr){selected=arr.filter(alive);mode=null}\nlet seed=56;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;\nac={createBuffer:(n,len,rate)=>({getChannelData:()=>new Float32Array(len)})};\nlet data=Buffer.alloc(100);data.write('Creative Voice File');data[19]=26;data[20]=26;data[26]=1;data[27]=55;data[30]=166;\nlet pack=Buffer.alloc(121);pack.writeUInt32LE(21);pack.write('EXCANNON.VOC',4);data.copy(pack,21);\nassert.equal(importClips('SOUND.PAK',pack),1); assert.equal(importClips('GUN.VOC',data),1); assert.equal(importClips('bad.PAK',Buffer.alloc(44,220)),0);\nfunction run(secs){for(let i=0;i<secs*20&&!finished;i++)tick(.05)}\n";
 
+// Guard against unregistered buildings, new sprites changing scale and
+// odd/even pivots diverging between construction and the starting base.
+eval(code+qa+`
+assert.strictEqual(TILE,48);assert.strictEqual(TILE,NAV*2);
+const sizes={0:3,1:3,2:3,3:2,4:1,5:2,15:3,16:1,17:2,23:1};
+stats.forEach((row,i)=>{if(!row[4])assert(BUILDING_SPECS[i],'No foundation for '+row[0])});
+for(let house=0;house<4;house++)for(const [key,s] of Object.entries(BUILDING_SPECS)){
+ const id=+key,pad=foundationFor(id,house);
+ assert.strictEqual(pad.n,sizes[id]);assert.strictEqual(pad.span,TILE*pad.n);
+ assert.strictEqual(pad.rx,pad.span/2);
+ assert.strictEqual(pad.down,pad.half);
+ const pos=snapped({x:1007.02,y:841.26},id),b={i:id,pad,...pos};
+ assert(aligned(pos,pad));assert(!aligned({...pos,x:pos.x+1},pad));
+ assert(!canPlace(id,{...pos,x:pos.x+1}));
+ assert.deepStrictEqual(snapped(pos,id),pos);
+ assert.strictEqual(hasExit(b),[1,2,17].includes(id));
+ if(hasExit(b)){
+  const d=door(b);assert(d.lip.y<d.stop.y&&d.approach.y>d.stop.y);
+  assert(!touchesPad(d.stop,b,id===17?14:30.5));
+  assert(Math.abs(d.stop.x-d.lip.x-(d.stop.y-d.lip.y)*d.slope)<.001)
+ }
+ for(const [width,height] of [[256,256],[510,370],[405,419],[12,109],[251,63],[1024,4096]]){
+  const f=fitBuilding(pad,{width,height});
+  const twice=fitBuilding(pad,{width:width*2,height:height*2});
+  assert.deepStrictEqual(f,twice);
+  assert(f.w>0&&f.h>0&&Math.abs(f.w*height/width-f.h)<1e-6);
+  assert(Math.abs(f.x)+f.w*.5<=pad.half-pad.rim+1e-6);
+  assert(f.y+f.h*.5<=pad.down-pad.rim+1e-6);
+  assert(f.y-f.h*.5>=-pad.up+pad.rim-1e-6)
+ }
+}
+assert.throws(()=>foundationFor(999,0),/Missing foundation/);
+assert.throws(()=>fitBuilding(foundationFor(0,2),{width:0,height:100}),/Invalid building/);
+console.log('Foundation dimensions, doors, snapping and 240 sprite fits passed');
+`);
+
+// Exercise the same pad renderer as the guide and the game. A draw-call
+// recorder catches missing/duplicate tiles without a browser dependency.
+const padPaint=Function('level','pads','TILE',
+ part('function paintFoundation(', 'function basePad(')+'return paintFoundation')(
+ image=>image,Array.from({length:4},(_,t)=>Array(6).fill(t)),48);
+for(let t=0;t<4;t++)for(const n of [1,2,3]){
+ const coords=new Set(),span=48*n,half=span/2;let tx,ty;
+ const recorder={
+  save:noop,restore:noop,fillRect:noop,globalAlpha:1,
+  translate(x,y){tx=x;ty=y},
+  drawImage(house,x,y,w,h){
+   assert.equal(house,t);assert.equal(w,48);assert.equal(h,48);
+   assert(x>=0&&x+w<=span&&y>=0&&y+h<=span);
+   assert(x%48===0&&y%48===0);
+   const key=x+','+y;assert(!coords.has(key));coords.add(key)
+  }
+ };
+ padPaint(recorder,{n,span,half},t,2);
+ assert.equal(tx,-half);assert.equal(ty,-half);assert.equal(coords.size,n*n)
+}
+assert(g.includes("windtrap.src='art/windtrap.webp'"));
+const light=Function('halo',part('const trapFrame=', 'function windtrapFrame(')+
+ part('function drawTrap(', 'function drawUnit(')+'return drawTrap')(noop);
+function glowSample(t){
+ const strokes=[],rec={save:noop,restore:noop,scale:noop,translate:noop,transform:noop,globalAlpha:1,
+  fillRect(x,y,w,h){if(this.fillStyle==='#00e7ff')strokes.push(h)}
+ };
+ light(rec,t);return strokes
+}
+assert.equal(glowSample(0).length,9);
+assert(glowSample(0).some((v,i)=>v!==glowSample(.25)[i]));
+console.log('All 12 concrete layouts and the nine animated Ordos intake lights passed');
+
 const controlsQA=`
 scale=1;options.fog=false;setup();
 let u=our(6)[0],q={x:3120,y:2390},enemy=sides[1].hq;
@@ -160,6 +229,7 @@ for(let map=0;map<5;map++)for(let f=0;f<4;f++){
  let target;
  for(let i=48;i<W&&!target;i+=48)for(let j=48;j<H;j+=48)if(canPlace(3,{x:i,y:j})){target={x:i,y:j};break}
  assert(target,'No reactor spot '+[map,f]);
+ assert(!canPlace(3,{x:target.x+1,y:target.y}));
  order(target);assert(!construction);let reactor=our(3).at(-1);
  damage(reactor,100);let c=credits;service('repair',reactor);run(2.1);
  assert.equal(c-credits,50);assert.equal(reactor.hp,reactor.max);

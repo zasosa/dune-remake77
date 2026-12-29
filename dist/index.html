@@ -317,6 +317,8 @@ body[data-house="3"]{--steel:#3e342a;--rim:#ac8b63;--blueprint:repeating-linear-
 #app #specialOrder[aria-pressed=true]{color:#132021;background:var(--flag);text-shadow:none}
 #app #specialOrder:disabled{background:#251f20;color:#c4b199}
 #book #chapters{flex-wrap:wrap}
+@media(min-width:850px){#book #catalog.buildingRows{grid-template-columns:repeat(9,minmax(0,1fr))}}
+@media(max-width:849px){#book #catalog.buildingRows{grid-template-columns:repeat(3,minmax(0,1fr))}#book #catalog.buildingRows button{flex-direction:row;justify-content:center;padding:5px 1px}#book #catalog.buildingRows canvas{width:26%;height:25px}}
 @media(max-width:640px){#app #selection:has(#specialOrder){flex-wrap:wrap;gap:5px;justify-content:center;padding:5px 7px;left:7px;bottom:8px;width:min(95%,282px)}
 #app #selection:has(#specialOrder) #portrait{display:block;width:47px;height:39px}
 #app #selection:has(#specialOrder) #acts{width:100%;padding:0;justify-content:center;border:0}
@@ -482,7 +484,7 @@ body[data-house="3"]{--steel:#3e342a;--rim:#ac8b63;--blueprint:repeating-linear-
 </div>
 <dialog id="book" aria-labelledby="guideHeading">
  <div class="guideHead"><div><small id="edition">Crosswind / Field guide</small><h2 id="guideHeading">Factions</h2></div><div class="bookNav"><button id="prevArt" aria-label="Previous asset">‹</button><b id="role"></b><button id="nextArt" aria-label="Next asset">›</button></div><button id="closeBook" aria-label="Close factions">×</button></div>
- <div id="chapters"><button>Core forces</button><button>Variants</button><button>Sandworms</button><button>Commandos</button></div>
+ <div id="chapters"><button>Core forces</button><button>Variants</button><button>Sandworms</button><button>Commandos</button><button>Foundations</button></div>
  <div id="demoBox" hidden>
   <canvas id="breachDemo" width="1536" height="448" aria-label="A sandworm ambushes a harvester on open sand"></canvas>
   <div id="reelBar"><button id="reelPlay">Pause</button><input id="reelTime" type="range" aria-label="Attack time" min="0" max="5399" value="0" step="1"><span id="phase">Wormsign</span><button id="reelRestart">Replay</button></div>
