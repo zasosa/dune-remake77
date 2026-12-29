@@ -150,7 +150,7 @@ function groundGrain(){
 const grain=groundGrain();
 function padTile(seed,team){
  const c=canvas(192,192),g=c.getContext('2d'),rand=seeded(seed);g.scale(4,4);
- let grad=g.createLinearGradient(0,0,48,48);const metal=[['#e1c096','#c59d74','#b38969'],['#8d7b68','#796555','#53463f'],['#cfc5ad','#9d9c80','#81846c'],['#dda362','#b47846','#945535']][team];
+ let grad=g.createLinearGradient(0,0,48,48);const metal=[['#e1c096','#c59d74','#b38969'],['#8d7b68','#796555','#53463f'],['#cfc5ad','#9d9c80','#81846c']][team];
  grad.addColorStop(0,metal[0]);grad.addColorStop(.8,metal[1]);grad.addColorStop(1,metal[2]);
  g.fillStyle='#734b33';g.fillRect(0,0,48,48);g.fillStyle=grad;g.fillRect(.6,.6,46.6,46.6);
  g.strokeStyle='#ffdfb4';g.lineWidth=.55;g.beginPath();g.moveTo(.9,47);g.lineTo(.9,.9);g.lineTo(47,.9);g.stroke();
@@ -161,7 +161,7 @@ function padTile(seed,team){
  for(let a=0;a<4;a++){g.rotate(Math.PI/2);g.translate(0,-48);g.fillStyle='#72503b99';g.fillRect(21,.5,6,1.3);g.fillStyle='#ebcc98';g.fillRect(21,1.8,6,.45)}
  return c
 }
-const pads=names.map((_,t)=>Array.from({length:6},(_,i)=>padTile(i+10,t)));
+const pads=names.map((_,t)=>t===3?null:Array.from({length:6},(_,i)=>padTile(i+10,t)));
 function hdOre(o){
  const size=o.r*2+40,N=1.25,can=canvas(Math.round(size*N),Math.round(size*N)),g=can.getContext('2d'),random=seeded((o.x*935+o.y*277)|0);
  let ns=Float32Array.from({length:16384},()=>random()-.5),w=can.width;
@@ -416,7 +416,7 @@ function foundationFor(i,house){
  // Reserve a thin rim on the concrete. A tall sprite may extend north into
  // its rear clearance. Only that clearance extends past the concrete.
  const rim=spec.rim??(house===3?1:n+1);
- return {n,span,half,rim,rx:half,up:half+rear,down:half,
+ return {n,span,half,rim,concrete:house!==3,rx:half,up:half+rear,down:half,
   anchor:spec.anchors?.[house]??.5,exit:spec.exits?.[house]??spec.exit}
 }
 function foundation(i,t=0){return foundationFor(i,skin(t))}
@@ -598,7 +598,22 @@ function setup(){
   sides.push({hq,home,live:true,bank:[420,650,1020][options.difficulty],raid:[56,72,64,42][role]*pace(),train:(18+t*3)*pace(),count:0,waves:0,dx,dy,corner,fac:desert?barracks:factory});
   const port=door(ref),miner=put(8,port.stop.x-ox,port.stop.y-oy,port.angle);
   miner.depart=port.approach;miner.parkUntil=1.7;
-  put(24,desert?527:533,486,3.57);
+  if(desert){
+   // Form up between the Sietch, refinery and forge. The central aisle
+   // holds the commander. Leave the southern lanes clear for harvesters.
+   const cx=(ref.x+factory.x)/2-ox;
+   put(24,cx,206,3.57);
+   for(const y of [184,228])for(const dx of [-60,-24,24,60])put(22,cx+dx,y,3.62);
+   if(!t){
+    const backup=put(8,208,428);
+    backup.field=nearest(backup,ore.filter(o=>Math.abs(backup.y-o.y)>260));
+    for(const dx of [-60,60])put(7,cx+dx,274,3.62);
+    put(18,cx,274,3.62);
+    for(const dx of [-60,0,60])put(6,cx+dx,334,3.62)
+   }
+   continue
+  }
+  put(24,533,486,3.57);
   if(role===2){
    // Three scouts on the western edge, two by the barracks. The opening
    // pair of tanks straddles the central exit, leaving the ramp clear.
@@ -606,11 +621,11 @@ function setup(){
    for(const y of [466,519])put(7,477,y,2.14);
    for(const x of [432,551])put(6,x,375,3.96)
   }else if(!t){
-   const backup=put(8,desert?208:96,desert?428:310);backup.field=nearest(backup,ore.filter(o=>Math.abs(backup.y-o.y)>260));
-   put(7,81,475);put(7,176,491);put(6,366,361);put(6,423,361);put(6,desert?437:422,desert?301:425);put(18,443,497)
+   const backup=put(8,96,310);backup.field=nearest(backup,ore.filter(o=>Math.abs(backup.y-o.y)>260));
+   put(7,81,475);put(7,176,491);put(6,366,361);put(6,423,361);put(6,422,425);put(18,443,497)
   }else if(role===1){put(19,426,392);put(6,445,465)}
   else if(role===0){put(6,423,389);put(18,445,465)}
-  for(let j=0;j<(desert?8:5);j++)put(desert?22:9,340+32*(j%3)+(j>=(desert?6:3)?16:0),226+Math.floor(j/3)*38,3.62)
+  for(let j=0;j<5;j++)put(9,340+32*(j%3)+(j>=3?16:0),226+Math.floor(j/3)*38,3.62)
  }
 
 
@@ -1504,12 +1519,13 @@ function layTracks(g){
  }
 }
 function paintFoundation(g,pad,house,pixels){
+ // Fremen build on open rock. Keep the same invisible reservation for
+ // placement, navigation, door clearances and hit testing.
+ if(!pad.concrete)return;
  const {span,n,half}=pad;
  g.save();g.translate(-half,-half);
- // Render the cached tile variants edge to edge. Every outer edge is flush
- // with the occupied grid, including the weathered sandstone Fremen finish.
- g.fillStyle=['#98704b','#594438','#716754','#9d6236'][house];g.fillRect(0,0,span,span);
- g.save();g.globalAlpha*=house===3 ? .8 : .94;
+ g.fillStyle=['#98704b','#594438','#716754'][house];g.fillRect(0,0,span,span);
+ g.save();g.globalAlpha*=.94;
  for(let row=0;row<n;row++)for(let col=0;col<n;col++){
   const slab=level(pads[house][(row*3+col*5+row*col)%pads[house].length],TILE*pixels);
   g.drawImage(slab,col*TILE,row*TILE,TILE,TILE)
@@ -1520,6 +1536,7 @@ function paintFoundation(g,pad,house,pixels){
  g.restore()
 }
 function basePad(p){
+ if(!p.pad.concrete)return;
  ctx.save();ctx.translate(p.x,p.y);
  paintFoundation(ctx,p.pad,skin(p.team),scale*density);
  ctx.restore()
@@ -1529,7 +1546,7 @@ function previewFoundation(g,b,ok){
  const lw=clamp(1.8/scale,.8,3);
  g.save();g.translate(b.x,b.y);
  g.strokeStyle=ink;g.lineWidth=lw;g.globalAlpha*=.53;g.beginPath();
- for(let j=1;j<n;j++){
+ if(b.pad.concrete)for(let j=1;j<n;j++){
   const d=j*TILE-half;g.moveTo(d,-half);g.lineTo(d,half);g.moveTo(-half,d);g.lineTo(half,d)
  }
  g.stroke();g.globalAlpha=1;g.lineWidth=lw*1.6;g.strokeRect(-half,-half,span,span);
@@ -2250,7 +2267,7 @@ function foundationCard(c,house,i,art){
  // Extend the slab seams across the comparison grid.
  g.strokeStyle='#e8cc9636';g.lineWidth=.55;g.beginPath();
  const phase=pad.n%2?TILE/2:0;
- for(let j=-3;j<=3;j++){
+ if(pad.concrete)for(let j=-3;j<=3;j++){
   const u=phase+j*TILE;
   g.moveTo(u,-84);g.lineTo(u,84);g.moveTo(-100,u);g.lineTo(100,u)
  }
@@ -2273,7 +2290,7 @@ function compare(n){
  if(section===4){
   const {n:side,span}=foundationFor(roster[n],0);
   $('#role').textContent+=' · '+side+'×'+side;
-  $('#guideNote').textContent=side*side+(side===1?' slab':' slabs')+' · '+span+' × '+span+' world units · Each slab covers 2 × 2 navigation cells.'
+  $('#guideNote').textContent=span+' × '+span+' world units · '+side*side+(side===1?' slab':' slabs')+' for the Houses · Fremen build directly on rock.'
  }
  $('#examples').querySelectorAll('figure').forEach(figure=>{
   const [art,label]=plate(+figure.dataset.team,n);

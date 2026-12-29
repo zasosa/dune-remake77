@@ -27,7 +27,7 @@ Select your commando with C and press Q to aim their ability. Left-click to depl
 
 ## Building scale
 
-Open **Field guide → Foundations** to compare buildings across all four factions on the same grid. A single concrete slab is 48 × 48 world units. Placement shows the pad, the stopping point and an arrow along the exit lane.
+Open **Field guide → Foundations** to compare buildings across all four factions on the same grid. Each grid square is 48 × 48 world units. The three Houses use concrete. Fremen buildings sit directly on rock and their starting forces gather in the courtyard. Placement shows the footprint, the stopping point and an arrow along the exit lane.
 
 See the [building and artwork standard](tools/foundations.md) for footprints, asset references, anchors and docking rules.
 

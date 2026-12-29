@@ -16,6 +16,7 @@ Work in the existing Sunrift browser game. Preserve its illustrated 2D art, four
 - Keep Buildings, Defense, Infantry and Vehicles easy to identify. Show costs, prerequisites, production progress, refunds, repair, upgrades and sales. Keep construction and training independent across tab changes.
 - Use warm desert light and contact shadows. Put lights inside the architecture. Tie brighter light, moving machinery, shutters, welding, smoke, repairs and deployment to production and damage. Stop animation when simulation time stops.
 - Use the silver Ordos windtrap with animated blue intakes on a straight 2×2 pad. Keep all new buildings aligned to the [foundation standard](foundations.md). Keep the radar clear of the HUD and all deployed units off foundations. Reserve the front of each production door and line up harvesters with the refinery ramp.
+- Seat Fremen buildings directly on rock. Use invisible footprints with no concrete in the field or guide. Gather the Fremen combat group in the courtyard and keep the refinery ramp and forge exit clear.
 - Keep the Fremen windcatcher’s tower still. Rotate a single set of canvas sails around a brass hub with a little variation in wind speed. Project the same motion onto the sand. Check for painted blades or shadows left behind.
 - Keep worm attacks readable from first rumble to surfacing, capture and retreat. Show an interactive preview in the guide. Respect fog and the worms setting.
 

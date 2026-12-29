@@ -13,7 +13,7 @@ const sizes={0:3,1:3,2:3,3:2,4:1,5:2,15:3,16:1,17:2,23:1};
 stats.forEach((row,i)=>{if(!row[4])assert(BUILDING_SPECS[i],'No foundation for '+row[0])});
 for(let house=0;house<4;house++)for(const [key,s] of Object.entries(BUILDING_SPECS)){
  const id=+key,pad=foundationFor(id,house);
- assert.strictEqual(pad.n,sizes[id]);assert.strictEqual(pad.span,TILE*pad.n);
+ assert.strictEqual(pad.concrete,house!==3);assert.strictEqual(pad.n,sizes[id]);assert.strictEqual(pad.span,TILE*pad.n);
  assert.strictEqual(pad.rx,pad.span/2);
  assert.strictEqual(pad.down,pad.half);
  const pos=snapped({x:1007.02,y:841.26},id),b={i:id,pad,...pos};
@@ -58,7 +58,8 @@ for(let t=0;t<4;t++)for(const n of [1,2,3]){
    const key=x+','+y;assert(!coords.has(key));coords.add(key)
   }
  };
- padPaint(recorder,{n,span,half},t,2);
+ padPaint(recorder,{n,span,half,concrete:t!==3},t,2);
+ if(t===3){assert.strictEqual(tx,undefined);assert.equal(coords.size,0);continue}
  assert.equal(tx,-half);assert.equal(ty,-half);assert.equal(coords.size,n*n)
 }
 assert(g.includes("windtrap.src='art/windtrap.webp'"));
@@ -72,7 +73,20 @@ function glowSample(t){
 }
 assert.equal(glowSample(0).length,9);
 assert(glowSample(0).some((v,i)=>v!==glowSample(.25)[i]));
-console.log('All 12 concrete layouts and the nine animated Ordos intake lights passed');
+console.log('Nine concrete layouts, three bare Fremen footprints and nine Ordos intake lights passed');
+
+// Check actual production, including the approach lanes beyond the stop points.
+eval(code+qa+`
+scale=1;
+for(let map=0;map<5;map++)for(let spawn=0;spawn<4;spawn++){
+ options={...options,map,spawn,faction:3,zoom:4,fog:true};setup();
+ buy(6);run(6.5);
+ assert(our(2)[0].released&&our(6).length===4,'Blocked Fremen forge '+[map,spawn]);
+ buy(22);run(3.3);
+ assert(our(17)[0].released&&our(22).length===9,'Blocked Fremen camp '+[map,spawn])
+}
+console.log('20 Fremen starts passed live tank and ranger production');
+`);
 
 const controlsQA=`
 scale=1;options.fog=false;setup();
@@ -165,6 +179,22 @@ for(let map=0;map<5;map++)for(let spawn=0;spawn<4;spawn++)for(let faction=0;fact
   }
  }
  for(const p of bodies.filter(p=>p.speed))for(const u of bodies)if(p!==u&&u.speed&&dist(p,u)<p.r+u.r+3)strikes.add('unit '+skin(p.team)+' '+p.i+' '+u.i);
+ const ft=faction===3?0:3;
+ const centerX=(teamUnits(ft,1)[0].x+teamUnits(ft,2)[0].x)/2;
+ const sietch=sides[ft].hq;
+ const squad=bodies.filter(u=>u.team===ft&&u.speed&&u.i!==8);
+ assert.equal(squad.length,ft?9:15);
+ assert(structures.every(b=>b.pad.concrete===(b.team!==ft)));
+ assert(structures.filter(b=>b.team===ft).every(b=>b.hp===b.max));
+ const captain=teamUnits(ft,24)[0],rangers=teamUnits(ft,22);
+ assert.equal(captain.x,centerX);
+ assert.equal(rangers.length,8);
+ assert.equal(rangers.reduce((sum,u)=>sum+u.x,0),captain.x*8);
+ assert.equal(rangers.reduce((sum,u)=>sum+u.y,0),captain.y*8);
+ for(const u of squad){
+  assert(Math.abs(u.x-centerX)<=64&&u.y>sietch.y+100&&u.y<sietch.y+270,'Fremen courtyard '+u.i);
+  assert(!walls[cell(u.x,u.y)]&&rocky(u))
+ }
  if(faction===2){
   for(let [i,n] of [[0,1],[1,1],[2,1],[3,1],[4,2],[5,1],[6,2],[7,5],[8,1],[9,5],[17,1],[23,1],[24,1]])assert.equal(our(i).length,n);
   const ref=our(1)[0],truck=our(8)[0];

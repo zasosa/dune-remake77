@@ -1,6 +1,6 @@
 # Building foundations and artwork
 
-Open **Field guide → Foundations** to compare all four houses at a fixed scale. Use the arrows to change buildings. The corner marks show the concrete boundary. A silo should look one third as wide as a factory pad even when its source texture is larger.
+Open **Field guide → Foundations** to compare all four houses at a fixed scale. Use the arrows to change buildings. The corner marks show the building footprint. A silo should look one third as wide as a factory pad even when its source texture is larger.
 
 ## Grid
 
@@ -12,7 +12,7 @@ One concrete slab is **48 × 48 world units** and covers **2 × 2 navigation cel
 | Windtrap or windcatcher, radar and barracks | 3, 5, 17 | 2 × 2 | 4 | 96 × 96 | 4 × 4 |
 | HQ or Sietch, refinery and heavy factory | 0, 15, 1, 2 | 3 × 3 | 9 | 144 × 144 | 6 × 6 |
 
-The source of truth is `BUILDING_SPECS` in [game.js](../dist/game.js). Each house uses the same pad for a given role. Concrete has a different finish for each house. Fremen use a warm sandstone finish.
+The source of truth is `BUILDING_SPECS` in [game.js](../dist/game.js). Each role has the same footprint across factions. Atreides, Harkonnen and Ordos use concrete. Fremen build directly on rock, including in the placement preview and Field guide. Their invisible footprint still controls alignment, collisions and exits. Their starting combat units gather in the courtyard between the refinery and the forge. Harvesters use the southern approach.
 
 - Start layouts specify the **top-left slab**, in whole tiles relative to the base origin. For example, `set(2,10,4)` puts a 3 × 3 factory on columns 10 through 12 and rows 4 through 6.
 - World positions are pad centers. The center of an odd-width pad falls half a slab beyond a grid line. An even-width pad centers on a grid intersection. Use `snapped(point, id)` before `canPlace`. The latter rejects off-grid positions.
@@ -32,7 +32,7 @@ The Ordos windtrap uses [the supplied triple intake](../dist/art/windtrap.webp).
 
 ## Checks
 
-Run `node tools/qa.cjs` from the repository root. The tests check snapping, surface coverage, scale invariance, door vectors, all 80 map starts, a blocked exit and a harvester returning from behind the refinery. Check the guide and an active skirmish at both graphics settings. Inspect the boundaries at minimum and maximum zoom, especially the small turrets, the radar tip, and the factory exit. A flat pad must remain visible beneath the building without a second plate or a floating shadow.
+Run `node tools/qa.cjs` from the repository root. The tests check snapping, surface coverage, scale invariance, door vectors, all 80 map starts, a blocked exit and a harvester returning from behind the refinery. Check the guide and an active skirmish at both graphics settings. Inspect the boundaries at minimum and maximum zoom, especially the small turrets, the radar tip, and the factory exit. For the three Houses, check that a single level pad is visible. For the Fremen, look for bare ground beneath the structure.
 
 ## Asset references
 
