@@ -1,0 +1,106 @@
+const fs=require('fs'),assert=require('assert');
+let g=fs.readFileSync('dist/game.js','utf8');
+const part=(a,b)=>{let i=g.indexOf(a),j=g.indexOf(b,i+1);if(i<0||j<0)throw Error(a+'>'+b);return g.slice(i,j)};
+let code=fs.readFileSync('dist/maps.js','utf8')+part('const W=','let sprites;')+part('let overview=','function beep(')+part('function spawn'," $('#houses').innerHTML")+'selected=our(6);started=true;structures=bodies.filter(p=>!p.speed);updatePaths();}'+part('function power()','function shop(')+part('function insufficient','function armTool')+part('function canPlace','function select(')+part('function legFrame(','function makeCrystals')+part('const nativeNames=','sound=true;')+part('function vocBytes',"$('#sounds').onchange")+part('function order(','game.oncontextmenu')+part('function facing(','function showRig(')+part('function camera()','function power()');
+const noop=()=>{},msg=noop,beep=noop,cue=noop,sync=noop,select=noop,makeCrystals=noop,openDialog=noop,$=()=>({style:{},textContent:''}),canvas=(w,h)=>({getContext:()=>({createImageData:()=>({data:new Uint8Array(w*h*4)}),putImageData:noop})}),document={body:{classList:{toggle:noop}}},armAudio=noop,confirmOrder=noop,playVoice=noop,stamp=noop,hd=true;
+const qa="\nlet seed=56;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;\nac={createBuffer:(n,len,rate)=>({getChannelData:()=>new Float32Array(len)})};\nlet data=Buffer.alloc(100);data.write('Creative Voice File');data[19]=26;data[20]=26;data[26]=1;data[27]=55;data[30]=166;\nlet pack=Buffer.alloc(121);pack.writeUInt32LE(21);pack.write('EXCANNON.VOC',4);data.copy(pack,21);\nassert.equal(importClips('SOUND.PAK',pack),1); assert.equal(importClips('GUN.VOC',data),1); assert.equal(importClips('bad.PAK',Buffer.alloc(44,220)),0);\nfunction run(secs){for(let i=0;i<secs*20&&!finished;i++)tick(.05)}\n";
+
+const officersQA=`scale=1;
+for(let faction=0;faction<4;faction++){
+ options={...options,map:1,faction,spawn:0,worms:true,fog:false};setup();
+ assert.equal(new Set(sides.map((s,t)=>officer(t).name)).size,4);
+ assert(sides.every((s,t)=>teamUnits(t,24).length===1));
+ let p=operative();assert.equal(officer().name,['Mara','Brakk','Cipher','Tarik'][faction]);
+ let c=credits;buy(24);assert.equal(credits,c);assert.equal(queue.length,0);
+ damage(p,p.hp+1);buy(24);buy(24);assert.equal(queue.length,1);assert.equal(credits,c-900);
+ cancelJob(24);assert.equal(c,credits);
+ buy(24);run(19);p=operative();assert(p);assert.equal(our(24).length,1);
+ xTest: {
+  // Flat isolated patch for predictable ability tests.
+  cells.fill(0);walls.fill(0);blocked.fill(0);refresh=1e5;worm.next=1e5;
+  p.order='idle';p.dest=null;p.x=3200;p.y=1930;selected=[p];p.angle=Math.PI/2;
+  const q={x:p.x+130,y:p.y};
+  aimSkill();assert.equal(mode,'skill');order(q,true);assert.equal(mode,null);assert.equal(remaining(0),0);
+  if(faction===0){
+   const friend=spawn(6,q.x,q.y),enemy=spawn(8,q.x+33,q.y+77,1);
+   friend.hp=100;friend.dmg=0;enemy.hp=40;enemy.order='hold';p.dmg=0;
+   aimSkill();order(q);run(6.2);assert.equal(friend.hp,280);assert.equal(enemy.hp,40)
+  }else if(faction===1){
+   p.dmg=0;let enemy=spawn(2,q.x,q.y,1);assert(skillProblem(p,p));assert(skillProblem(p,q));
+   aimSkill();order(enemy);run(1);assert.equal(enemy.hp,enemy.max);run(1.3);assert.equal(enemy.hp,enemy.max-620)
+  }else if(faction===2){
+   let t=spawn(6,q.x,q.y,1),friend=spawn(7,q.x+42,q.y),foe=spawn(9,q.x,q.y+62,2);
+   p.dmg=friend.dmg=foe.dmg=0;aimSkill();order(q);run(.75);
+   assert(t.jamUntil>elapsed);assert(!foe.jamUntil&&!friend.jamUntil);run(6.2);assert(t.jamUntil<elapsed)
+  }else{
+   p.dmg=0;cells[cell(q.x,q.y)]=1;assert(skillProblem(p,q));cells[cell(q.x,q.y)]=0;
+   const victims=[spawn(9,q.x,q.y,1),spawn(7,q.x-44,q.y,2),spawn(9,q.x+38,q.y)];
+   let jet=spawn(20,q.x,q.y,1),safe=spawn(9,q.x,q.y+51,3);cells[cell(safe.x,safe.y)]=1;
+   for(let u of [...victims,safe,jet]){u.order='hold';u.dmg=0}
+   aimSkill();order(q);run(1);assert(victims.every(alive));assert(abilities[0].called);
+   run(2.5);assert(victims.every(u=>!alive(u)));assert(alive(p)&&alive(jet)&&alive(safe));assert.equal(statsLog.kills,2);
+   run(2.3);assert(!abilities.length)
+  }
+  assert(remaining(0)>0);assert(!queueSkill(p,q));assert(!abilities.length);
+  const before=remaining(0);damage(p,p.hp+1);credits=900;buy(24);run(18.1);assert(operative());assert.equal(remaining(0),Math.max(0,Math.ceil(sides[0].recharge-elapsed)));assert(before>18&&remaining(0)>0);
+ }
+}
+options.worms=false;setup();let hero=operative();hero.dmg=0;let tank=spawn(7,hero.x+100,hero.y,1);
+assert(queueSkill(hero,tank));run(1.2);assert(tank.slowUntil>elapsed);assert(!abilities.some(a=>a.called));
+options.worms=true;setup();hero=operative();cells.fill(0);walls.fill(0);blocked.fill(0);hero.x=2512;hero.y=1930;
+assert(queueSkill(hero,hero));run(3.65);assert(alive(hero));assert(dist(hero,{x:2512,y:1930})>90);
+setup();hero=operative();cells.fill(0);walls.fill(0);blocked.fill(0);hero.x=2512;hero.y=1930;
+assert(queueSkill(hero,{x:3012,y:1930}));run(1.5);assert(!abilities.length);run(2.5);assert(abilities.some(a=>a.called));
+options.fog=true;setup();assert(!queueSkill(operative(),sides[1].hq));assert.equal(remaining(0),0);
+console.log('Four commandos, unique production, cooldowns, casts, sand, retreat, friendly fire, fog and no-worm mode passed');
+`;
+eval(code+qa+officersQA);
+const skirmish=`
+scale=1;
+options.fog=false;setup();
+const mock=Buffer.alloc(149);mock.writeUInt32LE(33);mock.write('TANK.WAV',4);mock.write('RIFF',37);mock.writeUInt32LE(104,41);mock.write('WAVE',45);assert.equal(wavEntries(mock,'Sound.RS')[0].name,'TANK.WAV');
+assert.equal(wavEntries(mock.subarray(0,100),'Sound.RS').length,0);
+
+const aud=Buffer.alloc(22);aud.writeUInt16LE(22050);aud.writeUInt32LE(10,2);aud.writeUInt32LE(8,6);aud[10]=2;aud[11]=99;aud[12]=2;aud[14]=8;aud.writeUInt32LE(0xdeaf,16);aud[20]=0x47;aud[21]=0xad;
+let decoded=Buffer.from(audToWav(aud));assert.equal(decoded.length,52);assert.equal(decoded.readUInt32LE(24),22050);assert.equal(decoded.readInt16LE(44),11);assert.throws(()=>audToWav(aud.subarray(0,21)));
+const bird=spawn(20,750,700);airStep(bird,1);assert(altitude(bird)>52);assert.equal(pickUnit(projected(bird)),bird);bird.angle+=1;airStep(bird,.13);assert(bird.bank>.25);selected=[bird];order({x:770,y:413});assert.equal(bird.dest.y,490);
+console.log('Aircraft selection and local effects samples passed');
+for(let map=0;map<5;map++)for(let f=0;f<4;f++){
+ options={...options,map,faction:f,spawn:f,fog:true,worms:true};setup();
+ assert(visible(sides[0].hq));assert(!visible(sides[1].hq));
+ assert.equal(new Set(names).size,4);assert(power().ok);
+ assert.equal(ore.filter(o=>walls[cell(o.x,o.y)]).length,0);
+ const hp=sides[f===3?0:3].hq,silos=teamUnits(hp.team,23);
+ assert.equal(silos.length,2);assert.equal(silos[0].x+silos[1].x,2*hp.x);assert.equal(silos[0].y,silos[1].y);assert.equal(hp.size,148*1.3);
+ for(let t=0;t<4;t++)for(let target of sides)if(t!==target.hq.team){
+  let path=route(teamUnits(t,8)[0],target.hq,125);
+  assert(path.length&&dist(path.at(-1),target.hq)<126,'bad path '+[map,f,t,target.hq.team]);
+ }
+ for(let p of structures)for(let q of structures)if(p!==q)assert(dist(p,q)>p.r+q.r,'overlap '+[map,f,p.i,q.i]);
+ let initial=credits;buy(3);buy(6);assert(construction&&queue.length);cancelJob(6);cancelJob(3);assert.equal(credits,initial);
+ buy(3);buy(7);run(6);assert.equal(construction.left,0);assert.equal(our(7).length,3);
+ let target;
+ for(let i=24;i<W&&!target;i+=24)for(let j=24;j<H;j+=24)if(canPlace(3,{x:i,y:j})){target={x:i,y:j};break}
+ assert(target,'No reactor spot '+[map,f]);
+ order(target);assert(!construction);let reactor=our(3).at(-1);
+ damage(reactor,100);let c=credits;service('repair',reactor);run(2.1);
+ assert.equal(c-credits,50);assert.equal(reactor.hp,reactor.max);
+ service('upgrade',reactor);assert.equal(reactor.power,-150);let balance=credits;service('sell',reactor);assert.equal(credits,balance+250);
+ run(31);assert(statsLog.spice>=700,'mining '+[map,f,statsLog.spice]);console.log('Map',map,names[0],'spice',statsLog.spice);
+}
+options.fog=false;options.worms=false;setup();worm.next=0;run(3);assert(!worm.active);
+options.worms=true;run(.1);assert(worm.active);run(8);assert(!worm.active);assert(worm.eaten);
+sw=1111;sh=706;
+for(let z of [1,2,4]){
+ options.zoom=z;zoom(.001);let max=Math.min(sw/W,sh/H)*z;assert(Math.abs(scale-max)<.001);strategic();assert(Math.abs(scale-max)<.001);strategic()
+}
+console.log('Skirmish + worm + zoom tests passed');
+`;
+eval(code+qa+skirmish);
+
+for(const scenario of [
+ "setup();scale=1;\nconsole.log('Field cells',ore.length,'cliff',ore.filter(o=>walls[cell(o.x,o.y)]).length);\nfor(let a=0;a<32;a++){\n const u=spawn(8,3060,2255);u.angle=0;let q={x:u.x+Math.sin(a*Math.PI/16)*105,y:u.y-Math.cos(a*Math.PI/16)*105};\n for(let j=0;j<120;j++){\n  let x=u.x,y=u.y;if(move(u,q,.033))break;\n  if(dist(u,{x,y})>.01){\n   let t=facing(u.angle)*Math.PI/16;\n   let error=Math.abs(wrap(Math.atan2(u.x-x,y-u.y)-Math.atan2(Math.sin(t),Math.cos(t)*.819)));\n   assert(error<.122,'bad movement angle '+error)\n  }\n }\n assert(dist(u,q)<8,'could not travel in direction '+a);\n bodies.pop()\n}\nconsole.log('32 bearings passed');\nfor(let i of [0,1,2,3]){\n let p=teamUnits(i,8)[0];for(let k of [0,1,2,3])if(i!==k){\n let path=route(p,sides[k].hq,125);\n assert(path.length&&dist(path.at(-1),sides[k].hq)<125,'bad path '+i+' '+k)\n }}\nconsole.log('12 routes passed');\n",
+ "setup();scale=1;let misses=0;\nfor(let t=0;t<4;t++)for(let j=0;j<4;j++)if(t!==j){let p={...teamUnits(t,8)[0]},q=sides[j].hq;for(let i=0;i<4000&&dist(p,q)>119;i++){elapsed+=.05;move(p,q,.05,118)}console.log(t,j,dist(p,q));if(dist(p,q)>119)misses++}\nassert(!misses);\n",
+ "setup();scale=1;\nlet trials=0,runFrames=new Set(),fireFrames=new Set(),readyFrames=new Set();\nfor(let team=0;team<4;team++)for(let n=0;n<16;n++){\n let x=3060,y=2255,a=Math.PI/8*n,u=spawn(team===3?22:9,x,y,team),q={x:x+Math.sin(a)*122,y:y-Math.cos(a)*122};\n for(let i=0;i<250;i++){\n  elapsed+=1/60;\n  let prev={x:u.x,y:u.y},step=u.step;\n  if(move(u,q,1/60))break;\n  if(dist(prev,u)>.001){\n    assert(Math.abs(wrap(a-u.angle))<.06);\n    assert(legFrame(u)>=0&&legFrame(u)<16);runFrames.add(legFrame(u));\n    if(step!=null)assert(Math.abs(((u.step-step+1)%1)*(36*u.size*1.94*4.55/216)-Math.hypot(u.x-prev.x,(u.y-prev.y)/.683))<.001);\n  }\n }\n assert(dist(u,q)<7);trials++;bodies.pop();elapsed+=.1;\n for(let i=0;i<160;i++){elapsed+=.02;readyFrames.add(legFrame(u))}\n u.firing=true;u.shot=elapsed;\n for(let i=0;i<40;i++){elapsed+=.01;fireFrames.add(legFrame(u))}\n}\nconsole.log('run trials',trials,'frames',runFrames.size,fireFrames.size,readyFrames.size);\nassert(runFrames.size===16&&fireFrames.size===5&&readyFrames.size===4);\nsetup();scale=1;\nlet troops=our(9);selected=troops;let q={x:W-368,y:H-912};\norder(q,true);run(11);console.log(troops.map(u=>[u.order,Math.round(dist(u,q)),Math.floor(elapsed-u.walk)]));\nlet b=spawn(9,3000,2220),r=spawn(9,3080,2220,1);\nrun(1);assert(b.firing&&r.firing&&b.hp<b.max&&r.hp<r.max);console.log('shots',b.shot,r.shot,b.hp,r.hp);\ndamage(b,100);assert(fx.find(x=>x.type==='fallen'&&x.p===b));console.log('fall ok')\n",
+ "setup();scale=1;\nfor(let i=0;i<165&&!finished;i++){\n if(i<2)buy(8);\n else if(credits>=520&&queue.length<3)buy(18);\n if(i%2===1){\n selected=our(18);\n const enemy=[2,1,3].find(t=>sides[t].live);if(selected.length>=6)order(sides[enemy].hq,true);\n }run(5);if(i%10===0)console.log(i*5,statsLog.spice,our(18).length,sides.map(s=>s.hq.hp),our(8).length)\n}\nconsole.log('end',elapsed,sides.map(s=>s.live))\n\nassert(finished&&sides[0].live);"
+])eval(code+qa+'options={...options,map:0,faction:0,fog:false};'+scenario);
