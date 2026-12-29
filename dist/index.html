@@ -324,10 +324,118 @@ body[data-house="3"]{--steel:#3e342a;--rim:#ac8b63;--blueprint:repeating-linear-
 #app #selection:has(#specialOrder) #acts #specialOrder{min-width:76px;padding:0 3px}
 #app #specialOrder{font-size:10px}
 #factions small{max-width:100%;white-space:normal;font-size:9px;min-height:22px}}
+</style><style>
+#trackList{width:100%;height:35px;border:1px solid #756051;background:#211b18;color:#ffdfa7;margin:0 0 9px;padding:0 6px}
+#demoBox{border:1px solid #735941;margin:3px 0 12px;background:#211b18;border-radius:4px;overflow:hidden}
+#breachDemo{width:100%;display:block;height:auto;min-height:180px;aspect-ratio:3.35;object-fit:cover}
+#reelBar{display:flex;gap:12px;padding:7px;align-items:center;background:linear-gradient(#322823,#221d1b)}
+#reelBar button{min-width:65px;padding:6px;font-size:13px;min-height:29px}
+#reelTime{flex:1;width:40px;accent-color:#ecb465;cursor:pointer}
+#phase{color:#ffe1ac;font:600 12px Arial;text-align:center;width:66px}
+#examples.wildlife canvas{height:clamp(74px,15dvh,164px)}
+#examples.wildlife figcaption{padding-top:7px}
+#examples.wildlife figcaption small{display:none}
+#examples.wildlife strong{padding-bottom:7px}
+@media(max-width:520px){#reelBar{gap:4px}#breachDemo{height:188px}#reelBar button{min-width:52px;font-size:12px}}
+</style><style>#app #shop{grid-template-columns:minmax(0,1fr);grid-template-rows:48px minmax(0,1fr) 32px;gap:5px}
+#categories,#lines{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
+#lines{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#app #categories button{position:relative;min-width:0;min-height:0;gap:3px;display:flex;flex-direction:column;align-items:center;justify-content:center;font:600 clamp(10px,.78vw,12px) Arial;padding:2px 0 4px;letter-spacing:0;background:linear-gradient(#483d39,#242022);color:#e3d6c1;border:1px solid #67564c;box-shadow:inset 0 1px #fff1;border-radius:2px}
+#app #categories button:hover,#app #categories button[aria-pressed=true]{color:var(--flag);background:linear-gradient(var(--steel),#1e1a1b);border-color:var(--flag);box-shadow:inset 0 1px 12px #ffde9020}
+#app #categories button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+#categories button i{position:absolute;bottom:0;left:0;height:3px;background:var(--flag)}
+#categories .busy:after{content:"";position:absolute;right:5px;top:5px;width:5px;height:5px;border-radius:50%;background:#ffba55;box-shadow:0 0 6px #ff8942}
+#inventory{display:grid;align-content:start;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:clamp(78px,calc((100dvh - 387px)/3),164px);gap:4px;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--rim) #171518;background:linear-gradient(#100e11c0,#140e0d33);padding:3px}
+#app #inventory .buy[hidden]{display:none!important}
+#app #shop #inventory .buy{max-height:none;height:100%;min-height:0;text-align:center;border-radius:2px}
+#app #shop #inventory .thumb{width:96%;left:2%;height:calc(100% - 22px);max-width:none;max-height:none}
+#app #shop #inventory .buy b{left:0;line-height:20px;font-size:clamp(11px,.94vw,14px)}
+#app #shop #inventory .buy i{bottom:19px}
+#app #lines button{min-width:0}
+@media(max-width:780px){
+ #app #shop{grid-template-rows:28px minmax(0,1fr) 23px;gap:2px}
+ #app #shop #categories button{font-size:10px}#app #shop #categories svg{display:none}
+ #app #shop #inventory{grid-auto-rows:clamp(65px,10vh,100px);gap:3px;padding:1px}
+ #app #shop #inventory .buy b{font-size:10px;line-height:14px}
+ #app #shop #inventory .thumb{height:calc(100% - 14px)}
+ #app #shop #inventory .buy i{bottom:13px}
+ #app #shop #lines button{font-size:10px}
+}
+@media(max-height:600px) and (min-width:781px){#app #shop{grid-template-rows:30px minmax(0,1fr) 26px}#app #shop #categories svg{display:none}#inventory{grid-auto-rows:65px}}
+
+
+#front{position:fixed;inset:0;z-index:26;background:linear-gradient(90deg,#13090ad1,#12091352 37%,transparent 65%),linear-gradient(0deg,#120b0bb5,transparent 23%),url('art/siege.webp') center center/cover no-repeat #26111a;display:flex;align-items:center;overflow:auto;padding:8vh 0 12vh 7.5vw;text-shadow:none;isolation:isolate;color:#ffedc4}
+#front[hidden],#front [hidden],#modal [hidden]{display:none!important}
+#frontDock{width:min(38vw,720px);position:relative;animation:sunrise .65s ease-out}
+#front h1{margin:0 0 clamp(40px,7vh,110px);line-height:1}
+#front h1 svg{width:100%;height:auto;display:block;fill:#fff0c9;stroke:none;filter:drop-shadow(0 3px 12px #4c1108)}
+#front nav{display:flex;flex-direction:column;gap:clamp(9px,1.6vh,20px);width:clamp(264px,23vw,410px)}
+#front button,#skirmish #toTitle{background:none;box-shadow:none;letter-spacing:0;text-shadow:none;border-radius:0}
+#front nav button{position:relative;text-align:left;justify-content:space-between;display:flex;height:clamp(45px,6.7vh,85px);border:0;border-left:3px solid #faac55a1;padding:0 7%;font:bold clamp(15px,1.22vw,24px) Arial;letter-spacing:.11em;text-transform:uppercase;color:#ffedcc;background:linear-gradient(90deg,#372024ce,#2e1518a6 80%,#270d1000);transition:.2s}
+#front nav button:after{content:'';display:block;width:9px;height:9px;border-right:2px solid currentColor;border-top:2px solid currentColor;transform:rotate(45deg);margin-right:4px}
+#front nav #continue,#front nav #continue[hidden]+#newMatch,#front nav button:hover,#front nav button:focus-visible{color:#2a120d;border-color:#fff3bf;background:linear-gradient(105deg,#ffde90,#f09938);clip-path:polygon(0 0,100% 0,100% 72%,95% 100%,0 100%)}
+#front nav button:hover{transform:translateX(6px);filter:brightness(1.12)}
+#jukebox{position:absolute;bottom:5vh;left:7.5vw;display:flex;gap:12px;align-items:center;text-shadow:0 1px 4px #120a09}
+#jukebox small,#record{display:block;font:600 10px Arial;letter-spacing:.2em;color:#e7a85e;text-transform:uppercase}
+#record{font:600 14px Arial;letter-spacing:.015em;color:#ffe7c2;text-transform:none;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:min(51vw,290px)}
+#front #jukebox button{padding:0;height:40px;width:40px;border:1px solid #ffdb9b75;border-radius:50%;color:#ffda96;background:#160b0b8f}
+
+#front #jukebox button:hover{background:#713b20}
+#front #jukebox svg{stroke:currentColor;stroke-width:1.8;fill:none;stroke-linejoin:round;width:21px;height:21px}
+#skirmish #toTitle{display:flex;align-items:center;color:#ffdc98;border:0;font-weight:bold;gap:12px;font-size:16px}
+#toTitle:before{content:'‹';font:28px/1 Arial;color:#ffedc8}
+#lobbyNav{top:auto;bottom:4%}
+#skyDust{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:-1}
+#skyDust i{position:absolute;width:2px;height:2px;border-radius:50%;background:#ffda95;box-shadow:0 0 4px #ff8d26;animation:drift 10s infinite linear;opacity:0}
+@keyframes drift{0%{transform:translate(0,0);opacity:0}20%,75%{opacity:.6}100%{transform:translate(16vw,-13vh);opacity:0}}
+@keyframes sunrise{from{opacity:0;transform:translateY(13px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#skyDust{display:none}#frontDock{animation:none}}
+@media(max-width:800px){#frontDock{width:51vw}#front nav{width:min(288px,61vw)}#front nav button{font-size:13px}}
+@media(max-aspect-ratio:4/5){#front{background-position:70% center;align-items:flex-end;padding-bottom:17vh}#front:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#13090ae8,#1b080833 57%,#1b080800)}#frontDock{width:78vw}#front h1{margin:0 0 5vh}#front nav{width:min(78vw,362px)}#front nav button{background:#281415d9}}
+@media(max-height:560px){#front{padding-top:18px;padding-bottom:72px}#front h1{margin-bottom:22px}#front nav{gap:5px}#front nav button{height:36px;font-size:12px}#jukebox{bottom:12px}}
+@media(max-height:380px){#front{align-items:flex-start;padding-bottom:12px}#jukebox{left:auto;right:12px}#front h1{max-width:250px}#front nav{max-width:210px}}
+@media(max-width:590px){#mast h1{font-size:33px}#skirmish #lobbyNav button{height:32px;font-size:11px;padding:0 7px}#skirmish #toTitle{font-size:13px}#lobbyNav{top:0;bottom:auto}}
+
+</style><style>
+#app #lines #queue,#app #lines #siteJob{grid-column:auto;height:100%;min-height:0;overflow:hidden;line-height:1.08}
+#app #scope #mini{display:block}
+#app #categories [aria-pressed=true]{background:#473625}
+#app #inventory{grid-auto-rows:clamp(72px,calc((100% - 8px)/3),164px)}
+#app #inventory:has(>button[data-category="2"]:not([hidden])),#app #inventory:has(>button[data-category="1"]:not([hidden])){grid-auto-rows:clamp(100px,22dvh,210px)}
+@media(max-width:780px){
+ #app #scope{grid-template-columns:100%;grid-template-rows:minmax(0,1fr) 64px;gap:5px}
+ #app #scope #mini{grid-column:1;grid-row:1;align-self:center;aspect-ratio:4/3;height:auto}
+ #app #houses button{overflow:hidden;font-size:clamp(8px,2.1vw,10px);padding:0}
+ #app #inventory{grid-auto-rows:clamp(66px,calc((100% - 8px)/2),106px)}
+ #app #inventory:has(>button[data-category="2"]:not([hidden])),#app #inventory:has(>button[data-category="1"]:not([hidden])){grid-auto-rows:clamp(70px,100%,138px)}
+ #app #lines #queue,#app #lines #siteJob{white-space:nowrap;text-overflow:ellipsis}
+}
+@media(max-height:610px) and (max-width:780px){#app #scope{grid-template-rows:minmax(0,1fr) 42px}#app #scope #mini{max-height:100%;width:auto;max-width:100%;justify-self:center}}
 </style></head>
-<body class="hd lobby"><div id="skirmish">
+<body class="hd lobby"><main id="front">
+ <div id="skyDust" aria-hidden="true"></div>
+ <section id="frontDock" aria-label="Main menu">
+  <h1 aria-label="Sunrift">
+   <svg viewBox="0 0 533 86" aria-hidden="true" fill="currentColor">
+    <path d="M15 4H83L72 19H21V34H71L81 44V70L69 82H0L11 67H64V49H12L3 40V16Z"/>
+    <path d="M94 4H112V66H154V4H172V68L158 82H108L94 68Z"/>
+    <path d="M186 82V4H203L246 55V4H263V82H246L203 31V82Z"/>
+    <path fill-rule="evenodd" d="M277 82V4H342L355 17V44L344 55H335L359 82H336L304 43V40H337V20H295V82Z"/>
+    <path d="M369 4H387V82H369ZM402 4H467L456 20H420V35H454L443 50H420V82H402ZM479 4H533V20H510V82H492V20H468Z"/>
+   </svg>
+  </h1>
+  <nav aria-label="Sunrift">
+   <button id="continue" hidden>Resume battle</button>
+   <button id="newMatch">Skirmish</button>
+   <button id="codex" disabled>Field guide</button>
+   <button id="settings">Controls &amp; audio</button>
+  </nav>
+ </section>
+ <div id="jukebox"><button id="listen" aria-label="Play music"></button><div><small>Game soundtrack</small><span id="record">Dust Meridian</span></div></div>
+</main>
+<div id="skirmish" hidden>
  <div id="deck">
-  <div id="mast"><div id="wordmark"><svg viewBox="0 0 40 36"><path d="M12 0H28V3H34V7H37V12H40V19H28V14H25V9H22V5H18V9H15V14H12V19H0V12H3V7H6V3H12ZM0 22H14V18H17V13H23V18H26V22H40V26H24V22H21V18H19V22H16V26H0ZM4 29H36V32H31V35H9V32H4Z"/></svg> SUNRIFT</div><h1>Skirmish</h1><div id="lobbyNav"><button id="return" hidden>Resume battle</button><button id="lobbySound" aria-label="Toggle sound"></button></div></div>
+  <div id="mast"><div id="wordmark"><button id="toTitle" title="Back to main menu"><svg viewBox="0 0 40 36"><path d="M12 0H28V3H34V7H37V12H40V19H28V14H25V9H22V5H18V9H15V14H12V19H0V12H3V7H6V3H12ZM0 22H14V18H17V13H23V18H26V22H40V26H24V22H21V18H19V22H16V26H0ZM4 29H36V32H31V35H9V32H4Z"/></svg> SUNRIFT</button></div><h1>Skirmish</h1><div id="lobbyNav"><button id="return" hidden>Resume battle</button><button id="lobbySound" aria-label="Toggle sound"></button></div></div>
   <div id="briefing">
    <div class="module" id="sectors"><h2>Battlefields</h2><div id="battlefields"></div></div>
    <div class="module" id="tactical">
@@ -341,7 +449,7 @@ body[data-house="3"]{--steel:#3e342a;--rim:#ac8b63;--blueprint:repeating-linear-
     <div id="prefs">
      <label>AI difficulty<select id="difficulty"><option value="0">Recruit</option><option value="1">Regular</option><option value="2">Veteran</option></select></label>
      <label>Starting credits<select id="credits"><option value="1200">1,200</option><option value="2100">2,100</option><option value="3000">3,000</option></select></label>
-     <label>Max zoom out<select id="zoom"><option value="1">Full map</option><option value="2">Half span</option><option value="4">Quarter span</option></select></label>
+     <label>Max zoom out<select id="zoom"><option value="5">Close · 20%</option><option value="4">Standard · 25%</option><option value="3">Wide · 33%</option></select></label>
      <div class="switches"><label><input id="fog" type="checkbox">Fog of war</label><label><input id="worms" type="checkbox">Sandworms</label></div>
     </div>
    </div>
@@ -355,7 +463,7 @@ body[data-house="3"]{--steel:#3e342a;--rim:#ac8b63;--blueprint:repeating-linear-
 <div class="topbtn"><button disabled id="guide" title="Compare factions (F)" aria-label="Factions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 22V3m0 1c5-5 9 5 16 0v10c-7 5-11-5-16 0"/></svg>Factions</button><button id="quality" title="Use classic graphics (G)" aria-pressed="true">HD</button><button id="speed" title="Game speed">1×</button><button id="sound" title="Toggle sound" aria-label="Toggle sound"></button><button id="pause" data-icon="pause" title="Pause (Space)" aria-label="Pause"></button></div></header>
 <main><canvas id="surface" aria-hidden="true"></canvas><div id="loading">Preparing battlefield…</div><canvas id="game"></canvas><div class="plate mission"><span data-icon="target"></span><div><small>Longreach · 128 × 96</small><strong id="objective">Eliminate all three rivals</strong></div></div>
 <div id="selection" class="plate"><canvas id="portrait" width="100" height="84"></canvas><div class="unitinfo"><h3 id="name"></h3><div id="hp"><i></i></div><div id="state"></div></div><div id="acts" class="actions"></div></div>
-<div class="tools"><button id="overview" title="Full map (B)" aria-label="Full map" data-icon="map"></button><button id="minus" data-icon="minus" aria-label="Zoom out" title="Zoom out"></button><button id="home" data-icon="home" title="Center base (H)" aria-label="Center base"></button><button id="plus" data-icon="plus" title="Zoom in" aria-label="Zoom in"></button></div><div id="notice" role="status"></div><button id="start">Start battle</button><button id="view" aria-label="Toggle battlefield view" title="Toggle battlefield view (V)"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button></main>
+<div class="tools"><button id="overview" title="Tactical view (B)" aria-label="Tactical view" data-icon="map"></button><button id="minus" data-icon="minus" aria-label="Zoom out" title="Zoom out"></button><button id="home" data-icon="home" title="Center base (H)" aria-label="Center base"></button><button id="plus" data-icon="plus" title="Zoom in" aria-label="Zoom in"></button></div><div id="notice" role="status"></div><button id="start">Start battle</button><button id="view" aria-label="Toggle battlefield view" title="Toggle battlefield view (V)"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button></main>
 <aside>
  <div id="houseBar"><b id="sideTitle"></b><span>Storage <strong id="storage"></strong></span></div>
  <div id="scope"><div id="energy"><i></i></div><canvas id="mini" width="220" height="165"></canvas><div id="houses"></div></div>
@@ -365,8 +473,9 @@ body[data-house="3"]{--steel:#3e342a;--rim:#ac8b63;--blueprint:repeating-linear-
   <button id="upgrade" title="Improve armor and performance for 200 (U)"><svg viewBox="0 0 24 24"><path d="M3 13l9-8 9 8M3 20l9-8 9 8"/></svg>Upgrade</button>
  </div>
  <div id="shop">
-  <div class="buildColumn"><button id="buildings">Buildings</button><div id="sites"></div><button id="siteJob" title="Cancel building or place when ready"></button></div>
-  <div class="buildColumn"><button id="units">Units</button><div id="troops"></div><button id="queue" title="Cancel last unit and refund"></button></div>
+  <div id="categories" role="group" aria-label="Build categories"></div>
+  <div id="inventory" role="group"></div>
+  <div id="lines"><button id="siteJob" title="Cancel construction or place when ready"></button><button id="queue" title="Cancel last unit and refund"></button></div>
  </div>
  <div id="footControls"><button id="army" title="Select all combat units (A)"><span data-icon="target"></span>Select army</button><button id="help" class="help"><span data-icon="help"></span>Controls &amp; audio</button></div>
 </aside>
@@ -374,6 +483,10 @@ body[data-house="3"]{--steel:#3e342a;--rim:#ac8b63;--blueprint:repeating-linear-
 <dialog id="book" aria-labelledby="guideHeading">
  <div class="guideHead"><div><small id="edition">Crosswind / Field guide</small><h2 id="guideHeading">Factions</h2></div><div class="bookNav"><button id="prevArt" aria-label="Previous asset">‹</button><b id="role"></b><button id="nextArt" aria-label="Next asset">›</button></div><button id="closeBook" aria-label="Close factions">×</button></div>
  <div id="chapters"><button>Core forces</button><button>Variants</button><button>Sandworms</button><button>Commandos</button></div>
+ <div id="demoBox" hidden>
+  <canvas id="breachDemo" width="1536" height="448" aria-label="A sandworm ambushes a harvester on open sand"></canvas>
+  <div id="reelBar"><button id="reelPlay">Pause</button><input id="reelTime" type="range" aria-label="Attack time" min="0" max="5399" value="0" step="1"><span id="phase">Wormsign</span><button id="reelRestart">Replay</button></div>
+ </div>
  <div id="examples"></div><div id="catalog"></div><div id="guideNote"></div>
 </dialog>
 <input type="file" hidden multiple id="sounds" accept=".rs,.aud,.wav,.pak,.voc,.mp3,.ogg"><dialog id="modal"><h2></h2><section></section><footer><button id="mainMenu">Skirmish</button><button id="restart">Restart</button><button id="resume">Resume</button></footer></dialog>
