@@ -15,7 +15,7 @@ Work in the existing Sunrift browser game. Preserve its illustrated 2D art, four
 
 - Keep Buildings, Defense, Infantry and Vehicles easy to identify. Show costs, prerequisites, production progress, refunds, repair, upgrades and sales. Keep construction and training independent across tab changes.
 - Use warm desert light and contact shadows. Put lights inside the architecture. Tie brighter light, moving machinery, shutters, welding, smoke, repairs and deployment to production and damage. Stop animation when simulation time stops.
-- Give Ordos three arched intake housings with three cyan bands per grille. Keep dark gaps and vary the brightness up the grille. Keep green faction markings legible.
+- Use the silver and lime Pack 1 turbine on a straight 2×2 Ordos pad. Keep the radar clear of the HUD and all deployed units off foundations. Reserve the front of each production door and line up harvesters with the refinery ramp.
 - Keep the Fremen windcatcher’s tower still. Rotate a single set of canvas sails around a brass hub with a little variation in wind speed. Project the same motion onto the sand. Check for painted blades or shadows left behind.
 - Keep worm attacks readable from first rumble to surfacing, capture and retreat. Show an interactive preview in the guide. Respect fog and the worms setting.
 

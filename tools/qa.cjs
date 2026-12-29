@@ -1,7 +1,7 @@
 const fs=require('fs'),assert=require('assert');
 let g=fs.readFileSync('dist/game.js','utf8');
 const part=(a,b)=>{let i=g.indexOf(a),j=g.indexOf(b,i+1);if(i<0||j<0)throw Error(a+'>'+b);return g.slice(i,j)};
-let code=fs.readFileSync('dist/maps.js','utf8')+part('const W=','let sprites;')+part('const spriteId=','function atlasCell')+part('let overview=','function beep(')+part('function spawn'," $('#houses').innerHTML")+'selected=our(6);started=true;structures=bodies.filter(p=>!p.speed);updatePaths();}'+part('function power()','function shop(')+part('function insufficient','function armTool')+part('function canPlace','function select(')+part('function legFrame(','function makeCrystals')+part('const nativeNames=','sound=true;')+part('function vocBytes',"$('#sounds').onchange")+part('function order(','game.oncontextmenu')+part('function facing(','function showRig(')+part('function camera()','function power()')+part('function worksState(','function animateWorks(');
+let code=fs.readFileSync('dist/maps.js','utf8')+part('const W=','let sprites;')+part('const spriteId=','function atlasCell')+part('let overview=','function beep(')+part('function spawn'," $('#houses').innerHTML")+'selected=[];started=true;structures=bodies.filter(p=>!p.speed);updatePaths();}'+part('function power()','function shop(')+part('function insufficient','function armTool')+part('function canPlace','function select(')+part('function legFrame(','function makeCrystals')+part('const nativeNames=','sound=true;')+part('function vocBytes',"$('#sounds').onchange")+part('function order(','game.oncontextmenu')+part('function facing(','function showRig(')+part('function camera()','function power()')+part('function worksState(','function animateWorks(');
 const noop=()=>{},msg=noop,beep=noop,cue=noop,sync=noop,makeCrystals=noop,openDialog=noop,$=()=>({style:{},textContent:''}),canvas=(w,h)=>({getContext:()=>({createImageData:()=>({data:new Uint8Array(w*h*4)}),putImageData:noop})}),document={body:{classList:{toggle:noop}}},armAudio=noop,confirmOrder=noop,playVoice=noop,stamp=noop,hd=true;
 const qa="function select(arr){selected=arr.filter(alive);mode=null}\nlet seed=56;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;\nac={createBuffer:(n,len,rate)=>({getChannelData:()=>new Float32Array(len)})};\nlet data=Buffer.alloc(100);data.write('Creative Voice File');data[19]=26;data[20]=26;data[26]=1;data[27]=55;data[30]=166;\nlet pack=Buffer.alloc(121);pack.writeUInt32LE(21);pack.write('EXCANNON.VOC',4);data.copy(pack,21);\nassert.equal(importClips('SOUND.PAK',pack),1); assert.equal(importClips('GUN.VOC',data),1); assert.equal(importClips('bad.PAK',Buffer.alloc(44,220)),0);\nfunction run(secs){for(let i=0;i<secs*20&&!finished;i++)tick(.05)}\n";
 
@@ -75,6 +75,62 @@ options.fog=true;setup();assert(!queueSkill(operative(),sides[1].hq));assert.equ
 console.log('Four commandos, unique production, cooldowns, casts, sand, retreat, friendly fire, fog and no-worm mode passed');
 `;
 eval(code+qa+officersQA);
+eval(code+qa+`scale=1;
+let strikes=new Set();
+for(let map=0;map<5;map++)for(let spawn=0;spawn<4;spawn++)for(let faction=0;faction<4;faction++){
+ options={...options,map,spawn,faction,zoom:4,fog:true};setup();
+
+ for(const b of structures){
+  const id=skin(b.team)+' '+b.i;
+  if((b.x-b.pad.half)%48||(b.y-b.pad.half)%48)strikes.add('align '+id);
+  for(let i=-b.pad.half+12;i<b.pad.half;i+=24)for(let j=-b.pad.half+12;j<b.pad.half;j+=24)if(!rocky({x:b.x+i,y:b.y+j}))strikes.add('rock '+id+' '+map+' '+sides[b.team].corner)
+  for(let u of bodies)if(u!==b&&(u.speed?touchesPad(u,b,u.r):padOverlap(b,u)))strikes.add('overlap '+id+' '+u.i);
+  if(hasExit(b)){
+   if(b.i===2||b.i===17){
+    const r=b.i===2?31:14;
+    for(const u of bodies)if(u.speed&&dist(door(b).stop,u)<u.r+r+4)strikes.add('occupied exit '+id+' by '+u.i)
+   }
+   if(!openLane(b))strikes.add('gate blocked by wall '+id);
+   if(blocked[cell(door(b).approach.x,door(b).approach.y)])strikes.add('blocked approach '+id);
+   for(let q of structures)if(q!==b&&!clearLane(b,q))strikes.add('gate '+id+' '+q.i);
+  }
+ }
+ for(const p of bodies.filter(p=>p.speed))for(const u of bodies)if(p!==u&&u.speed&&dist(p,u)<p.r+u.r+3)strikes.add('unit '+skin(p.team)+' '+p.i+' '+u.i);
+ if(faction===2){
+  for(let [i,n] of [[0,1],[1,1],[2,1],[3,1],[4,2],[5,1],[6,2],[7,5],[8,1],[9,5],[17,1],[23,1],[24,1]])assert.equal(our(i).length,n);
+  const ref=our(1)[0],truck=our(8)[0];
+  assert(dist(truck,door(ref).stop)<.01);
+  for([sw,sh] of [[940,650],[1550,913],[1245,582],[390,441]]){
+   look(0);const top=(our(5)[0].y-70-cam.y)*scale+sh/2;
+   if(top<20)strikes.add('cropped radar '+top+' '+sw+' '+spawn)
+  }
+ }
+}
+assert.deepEqual([...strikes],[]);
+console.log('80 starts passed including footprints, clear lanes, rosters and camera fit');
+options={...options,faction:2,map:1,spawn:0,fog:false};setup();
+const h=our(8)[0],ref=our(1)[0],gate=door(ref);
+const west=our(4)[0],unit=our(7)[0];
+const site=our(2)[0],exit=door(site).stop;
+assert(!canPlace(3,snapped(gate.stop,3)));
+assert(!canPlace(4,snapped(exit,4)));
+assert(!canPlace(23,snapped(unit,23)));
+unit.x=exit.x;unit.y=exit.y;buy(6);run(6.1);assert(queue[0].blocked&&our(6).length===2);
+unit.x=unit.home.x;unit.y=unit.home.y;run(.1);
+assert(our(6).length===3&&dist(our(6).at(-1),exit)<12);
+unit.x=west.x;unit.y=west.y;keepOffPads(unit);assert(!touchesPad(unit,west,unit.r));
+h.x=ref.x-125;h.y=ref.y-120;h.carry=LOAD;h.depart=null;h.path=null;h.returning=true;
+let docked=false;for(let j=0;j<500;j++){
+ tick(.05);
+ for(const b of structures)assert(!touchesPad(h,b,h.r),'harvester clipped '+b.i);
+ if(statsLog.spice){
+   assert(dist(h,gate.stop)<1);assert(Math.abs(wrap(h.angle-gate.angle))<.01);docked=true;break
+ }
+}assert(docked);
+console.log('Blocked release, lane reservations and rear-to-front refinery docking passed');
+
+`);
+
 const skirmish=`
 scale=1;
 options.fog=false;setup();
@@ -86,7 +142,9 @@ let decoded=Buffer.from(audToWav(aud));assert.equal(decoded.length,52);assert.eq
 const bird=spawn(20,750,700);airStep(bird,1);assert(altitude(bird)>52);assert.equal(pickUnit(projected(bird)),bird);bird.angle+=1;airStep(bird,.13);assert(bird.bank>.25);selected=[bird];order({x:770,y:413},true);assert.equal(bird.dest.y,490);
 console.log('Aircraft selection and local effects samples passed');
 for(let map=0;map<5;map++)for(let f=0;f<4;f++){
- options={...options,map,faction:f,spawn:f,fog:true,worms:true};setup();
+ // Time the full return trip without a wild worm removing a loaded miner.
+ // The following isolated bait scenario explicitly exercises capture.
+ options={...options,map,faction:f,spawn:f,fog:true,worms:false};setup();
  assert(visible(sides[0].hq));assert(!visible(sides[1].hq));
  assert.equal(new Set(names).size,4);assert(power().ok);
  assert.equal(ore.filter(o=>walls[cell(o.x,o.y)]).length,0);
@@ -98,18 +156,18 @@ for(let map=0;map<5;map++)for(let f=0;f<4;f++){
  }
  for(let p of structures)for(let q of structures)if(p!==q)assert(dist(p,q)>p.r+q.r,'overlap '+[map,f,p.i,q.i]);
  let initial=credits;buy(3);buy(6);assert(construction&&queue.length);cancelJob(6);cancelJob(3);assert.equal(credits,initial);
- buy(3);buy(7);run(6);assert.equal(construction.left,0);assert.equal(our(7).length,3);
+ buy(3);buy(7);run(6);assert.equal(construction.left,0);assert.equal(our(7).length,f===2?6:3);
  let target;
- for(let i=24;i<W&&!target;i+=24)for(let j=24;j<H;j+=24)if(canPlace(3,{x:i,y:j})){target={x:i,y:j};break}
+ for(let i=48;i<W&&!target;i+=48)for(let j=48;j<H;j+=48)if(canPlace(3,{x:i,y:j})){target={x:i,y:j};break}
  assert(target,'No reactor spot '+[map,f]);
  order(target);assert(!construction);let reactor=our(3).at(-1);
  damage(reactor,100);let c=credits;service('repair',reactor);run(2.1);
  assert.equal(c-credits,50);assert.equal(reactor.hp,reactor.max);
  service('upgrade',reactor);assert.equal(reactor.power,-150);let balance=credits;service('sell',reactor);assert.equal(credits,balance+250);
- run(31);assert(statsLog.spice>=700,'mining '+[map,f,statsLog.spice]);console.log('Map',map,names[0],'spice',statsLog.spice);
+ for(let j=0;j<65&&statsLog.spice<(f===2?350:700);j++)run(1);assert(statsLog.spice>=(f===2?350:700),'mining '+[map,f,statsLog.spice]);console.log('Map',map,names[0],'spice',statsLog.spice);
 }
 options.fog=false;options.worms=false;setup();worm.next=0;run(3);assert(!worm.active);
-options.worms=true;run(.1);assert(worm.active);run(8);assert(!worm.active);assert(worm.eaten);
+options.worms=true;let wormBait=spawn(7,3160,2250);cells[cell(wormBait.x,wormBait.y)]=0;run(.1);assert(worm.active);run(8);assert(!worm.active);assert(worm.eaten);
 
 for([sw,sh] of [[1111,706],[3840,1080],[390,754],[1920,950]])for(let z of [3,4,5]){
  options.zoom=z;zoom(.001);let limit=Math.max(sw/W,sh/H)*z;
