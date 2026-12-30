@@ -19,20 +19,43 @@ The source of truth is `BUILDING_SPECS` in [game.js](../dist/game.js). Each role
 - The full square must be supported by clear rock. Ground units and other structures must stay outside it. The narrow extra clearance behind a tall building is recorded in `rear` and reserved for the sprite. It adds no concrete.
 - The placement outline follows the grid. A dot marks the vehicle stop and the arrow shows the route to the approach point. The same positions drive docking, production and lane reservation. The refinery, factory and barracks require room outside the pad.
 
+## Surface and light
+
+`SunriftArt.paving` in [visuals.js](../dist/visuals.js) registers the supplied concrete sheet. A 1 × 1, 2 × 2 or 3 × 3 square uses one crop of the corresponding size. The dark row belongs to Harkonnen. Source coordinates are relative to the sheet’s original 2048 × 1152 resolution. Change the rectangles if the tile layout changes. The cracked tiles and rock sample are reserved for future use.
+
+`padMaterial` combines the source with warm aggregate, faint joints and worn edges. Its alpha lets the actual terrain show through. The renderer caches the result by faction, size and a variant chosen from grid coordinates. Zooming and placing a preview keep the same pattern. Fremen skip this pass entirely. The cast shadow projects the visible shape across the ground and a second, softer shadow darkens the foot. Both follow the registered pose.
+
 ## Adding or replacing art
 
-1. Use a transparent, tightly cropped building frame. Keep the same three-quarter view, upper-left light and ground plane as the other buildings. Omit concrete, selection marks and cast shadows. Check the alpha channel for stray pixels that enlarge the crop.
-2. Use the same frame, pivot and dimensions for every animation frame, including construction and damage. Trim the union of the animation once. Independently trimming individual frames makes the building drift. Store moving parts and light locations in local image coordinates.
-3. For a replacement, keep the building ID. For a new role, register its stats, roster and atlas slot, and add its square footprint to `BUILDING_SPECS`. Choose `n` in slabs and `rear` in world units. Add a matching expectation in [qa.cjs](qa.cjs). The guide derives the building list from the roster and the specs.
-4. `fitBuilding` scales both axes by the same factor and anchors the bottom of the art inside the front edge. A short, wide building moves closer to the pad center. The default horizontal anchor is 0.5. An asymmetric structure can override it with `anchors: {2: 0.47}` for Ordos. This aligns the point at 47% of the image width to the pad center. Use `rim` to override the edge margin in world units. Both graphics modes use the master frame for geometry.
-5. Define `exit` for a common door, or `exits` in Atreides, Harkonnen, Ordos, Fremen order. The tuple contains horizontal offset as a fraction of pad width from center, horizontal travel per unit south, stopping distance south of the pad, and additional approach distance. Positive horizontal values point east. Keep the orientation fixed when changing map corners.
-6. For the Ordos refinery, `[0.23, 0.94, 40, 44]` starts the lane 33.12 units right of center on the southern edge. A harvester stops another 37.6 units right and 40 units down. It approaches along this line, backs up the ramp and pulls forward to leave.
+1. Put transparent artwork in `dist/art`. Omit pads, selection markers and baked cast shadows. Keep the camera angle and upper-left light consistent. Use the four faction sheets in `SunriftArt.atlases` for the standard 4 × 4 layout. The `slot` table maps game IDs to cells independently of menu order. The silo has its own sheet.
+2. For a single replacement, add a key to `assets` in [visuals.js](../dist/visuals.js). The key is the house index followed by the role ID, separated by a colon. House indices are 0 Atreides, 1 Harkonnen, 2 Ordos and 3 Fremen. Use a single-quoted asset path for the offline exporter. The Ordos intake and Harkonnen foundry use their higher-resolution individual images.
+3. For an animation, keep identical cell sizes and a common pivot through all poses. The renderer computes one union of the visible pixels in the idle, work and poster frames. It applies the same crop to all frames before making classic and HD textures. Use normalized `bounds: [left,top,width,height]` for controlled overscan or a faint silhouette. Change `alpha` from 180 if the art requires it.
+4. `visualScale` is the trimmed width divided by the pad width. `maxHeight` caps height in pad widths while preserving aspect ratio. `anchor` is the normalized point in the trimmed art. The default midpoint lands at `center` on the pad, normally [0.5,0.5] or [0.5,0.46] for exits. These values affect only drawing. A new role needs a gameplay entry in `BUILDING_SPECS`, its stats, roster registration and a size assertion in [qa.cjs](qa.cjs).
 
-The Ordos windtrap uses [the supplied triple intake](../dist/art/windtrap.webp). Its source has a diagonal plate. `windtrapFrame` masks the four pieces once during loading and `drawTrap` registers the nine blue lights in that same 640 × 640 source space. If this illustration is replaced, review both the cutout and the strip coordinates. The original files stay intact.
+For example, this entry replaces the Ordos factory with a 4 × 2 animated sheet. Frames count from zero in row order. The guide, build card and placement ghost use the poster.
+
+```js
+'2:2': {
+  src: 'art/factory-cycle.webp',
+  columns: 4, rows: 2, poster: 0, fps: 8,
+  idle: [0, 1], work: [2, 3, 4, 5, 6, 7],
+  visualScale: 1.02, maxHeight: 1.10
+}
+```
+
+Standalone images use their own frames by default. Only assign an existing `effect` when the illustrated details match its coordinates. The 13 Ordos intake bands use the full 1114 × 990 reference frame. Built-in faction sheet lights use a 200 × 200 coordinate system on the visible crop. The Fremen windcatcher has a fixed tower and a rotating six-sail wheel with a shared clock for its shadow. For different windcatcher art, replace the sails entry with a standalone sheet and omit the rig.
+
+## Doors and vehicles
+
+A common `exit` or per-house `exits` tuple stores the lateral fraction of pad width from center, horizontal travel per unit south, stopping gap and advance to the approach point. Positive horizontal values point east. Keep the orientation fixed across starting corners. For the Ordos refinery, [0.23, 0.94, 40, 44] starts the lane 33.12 units right of center on the southern edge. The harvester stops another 37.6 units right and 40 units down. Update the lane when the illustrated ramp changes sides.
+
+Combat vehicle portraits use the same directional hull and weapon layers as moving units. `SunriftArt.chassis`, `mount` and `vehicle` register rows and headings of `armor.webp`. The poster is heading 20. A replacement sheet can change resolution while keeping square cells.
+
+Harvester portraits use cell 10 (third row, third column) of each uploaded faction sheet. The same frame faces southwest in the field and is mirrored for southeast. The companion sheet `art/haulers.webp` adds illustrated south, west, northwest and north views, in that column order. Rows follow Atreides, Harkonnen, Ordos and Fremen. East and northeast mirror the corresponding west views. `SunriftArt.harvester` registers the eight directions clockwise from north. A value of −1 selects the original faction art. Each pose is trimmed once and cached in both detail modes. Keep the treads centered, use a transparent background, and replace the matching row when changing a design. Movement, collision radii and refinery approaches are independent of these views.
 
 ## Checks
 
-Run `node tools/qa.cjs` from the repository root. The tests check snapping, surface coverage, scale invariance, door vectors, all 80 map starts, a blocked exit and a harvester returning from behind the refinery. Check the guide and an active skirmish at both graphics settings. Inspect the boundaries at minimum and maximum zoom, especially the small turrets, the radar tip, and the factory exit. For the three Houses, check that a single level pad is visible. For the Fremen, look for bare ground beneath the structure.
+Run `node tools/qa.cjs` from the repository root. It tests footprints, material transparency, pose registration, portrait layers, all 80 starts, blocked exits and rear-to-front harvester returns. Inspect **Field guide → Foundations**, construction previews and live production at multiple zoom levels. Check active lamps against their windows, a clear exit, a stationary building pivot and bare rock for the Fremen. Run `node tools/export.cjs ../Sunrift-Skirmish.html` to produce the offline build.
 
 ## Asset references
 

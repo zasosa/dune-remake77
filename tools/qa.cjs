@@ -1,4 +1,5 @@
 const fs=require('fs'),assert=require('assert');
+const SunriftArt=require('../dist/visuals.js');
 let g=fs.readFileSync('dist/game.js','utf8');
 const part=(a,b)=>{let i=g.indexOf(a),j=g.indexOf(b,i+1);if(i<0||j<0)throw Error(a+'>'+b);return g.slice(i,j)};
 let code=fs.readFileSync('dist/maps.js','utf8')+part('const W=','let sprites;')+part('const spriteId=','function atlasCell')+part('let overview=','function beep(')+part('function spawn'," $('#houses').innerHTML")+'selected=[];started=true;structures=bodies.filter(p=>!p.speed);updatePaths();}'+part('function power()','function shop(')+part('function insufficient','function armTool')+part('function canPlace','function select(')+part('function legFrame(','function makeCrystals')+part('const nativeNames=','sound=true;')+part('function vocBytes',"$('#sounds').onchange")+part('function order(','game.oncontextmenu')+part('function facing(','function showRig(')+part('function camera()','function power()')+part('function worksState(','function animateWorks(');
@@ -27,53 +28,128 @@ for(let house=0;house<4;house++)for(const [key,s] of Object.entries(BUILDING_SPE
   assert(Math.abs(d.stop.x-d.lip.x-(d.stop.y-d.lip.y)*d.slope)<.001)
  }
  for(const [width,height] of [[256,256],[510,370],[405,419],[12,109],[251,63],[1024,4096]]){
-  const f=fitBuilding(pad,{width,height});
-  const twice=fitBuilding(pad,{width:width*2,height:height*2});
+  const style=SunriftArt.profile(house,id),f=fitBuilding(pad,{width,height},style);
+  const twice=fitBuilding(pad,{width:width*2,height:height*2},style);
   assert.deepStrictEqual(f,twice);
   assert(f.w>0&&f.h>0&&Math.abs(f.w*height/width-f.h)<1e-6);
-  assert(Math.abs(f.x)+f.w*.5<=pad.half-pad.rim+1e-6);
-  assert(f.y+f.h*.5<=pad.down-pad.rim+1e-6);
-  assert(f.y-f.h*.5>=-pad.up+pad.rim-1e-6)
+  assert.equal(f.x,0);assert(Math.abs(f.y-(pad.exit?-.04:0)*pad.span)<1e-6);
+  assert(f.w<=style.visualScale*pad.span+1e-6&&f.h<=style.maxHeight*pad.span+1e-6);
+  assert.equal(pad.span,sizes[id]*48)
  }
 }
+const wind=fitBuilding(foundationFor(3,2),{width:1114,height:990},SunriftArt.profile(2,3));
+const oldHeight=90*370/510;
+assert(wind.h/oldHeight>1.30&&wind.h/oldHeight<1.40&&wind.x===0&&wind.y===0);
+const works=fitBuilding(foundationFor(2,1),{width:1016,height:914},SunriftArt.profile(1,2));
+assert(Math.abs(works.y/144+.04)<.001&&works.h/144>.85&&works.h/144<.9);
+
 assert.throws(()=>foundationFor(999,0),/Missing foundation/);
 assert.throws(()=>fitBuilding(foundationFor(0,2),{width:0,height:100}),/Invalid building/);
 console.log('Foundation dimensions, doors, snapping and 240 sprite fits passed');
 `);
 
-// Exercise the same pad renderer as the guide and the game. A draw-call
-// recorder catches missing/duplicate tiles without a browser dependency.
-const padPaint=Function('level','pads','TILE',
+// Guide, ghosts and gameplay draw one transparent image per grid footprint.
+// Test the real wear function with an even source to isolate joint contrast.
+const padPaint=Function('level','pavement',
  part('function paintFoundation(', 'function basePad(')+'return paintFoundation')(
- image=>image,Array.from({length:4},(_,t)=>Array(6).fill(t)),48);
+ image=>image,(n,t,v)=>[n,t,v]);
+const padMaterial=Function('clamp',part('function seeded(', 'function groundGrain(')+
+ part('function padMaterial(', 'function pavement(')+'return padMaterial')((v,l,h)=>Math.max(l,Math.min(v,h)));
 for(let t=0;t<4;t++)for(const n of [1,2,3]){
- const coords=new Set(),span=48*n,half=span/2;let tx,ty;
- const recorder={
-  save:noop,restore:noop,fillRect:noop,globalAlpha:1,
-  translate(x,y){tx=x;ty=y},
-  drawImage(house,x,y,w,h){
-   assert.equal(house,t);assert.equal(w,48);assert.equal(h,48);
-   assert(x>=0&&x+w<=span&&y>=0&&y+h<=span);
-   assert(x%48===0&&y%48===0);
-   const key=x+','+y;assert(!coords.has(key));coords.add(key)
-  }
- };
- padPaint(recorder,{n,span,half,concrete:t!==3},t,2);
- if(t===3){assert.strictEqual(tx,undefined);assert.equal(coords.size,0);continue}
- assert.equal(tx,-half);assert.equal(ty,-half);assert.equal(coords.size,n*n)
+ const span=48*n,half=span/2,commands=[];
+ const recorder={drawImage(...args){commands.push(args)}};
+ const pad={n,span,half,concrete:t!==3};
+ for(const zoom of [.56,1,3.75])padPaint(recorder,pad,t,zoom,4,9);
+ if(t===3){assert.deepEqual(commands,[]);continue}
+ assert.equal(commands.length,3);
+ for(const call of commands)assert.deepEqual(call,[[n,t,(4*17+9*31)%3],-half,-half,span,span]);
+ const tile=192,w=n*tile,data=new Uint8ClampedArray(w*w*4).fill(172);
+ const repeat=data.slice();
+ padMaterial(data,n,tile,t,2);padMaterial(repeat,n,tile,t,2);
+ assert.deepEqual(data,repeat);
+ function mean(x,c){let sum=0;for(let y=0;y<w;y++)sum+=data[4*(w*y+x)+c];return sum/w}
+ assert(mean(0,3)<mean(48,3)*.8);
+ for(let j=1;j<n;j++)assert(mean(j*tile,0)+24<mean(j*tile+10,0),'Missing joint');
+ for(let d=3;d<data.length;d+=4)assert(data[d]>0&&data[d]<245);
+ assert.equal(SunriftArt.paving.rect[n][2],158*n)
 }
-assert(g.includes("windtrap.src='art/windtrap.webp'"));
-const light=Function('halo',part('const trapFrame=', 'function windtrapFrame(')+
- part('function drawTrap(', 'function drawUnit(')+'return drawTrap')(noop);
+for(const src of [...SunriftArt.atlases,SunriftArt.paving.src,...Object.values(SunriftArt.assets).map(a=>a.src).filter(Boolean)])
+ assert(fs.existsSync('dist/'+src),src);
+for(const id of [0,15,1,2,3,4,5,16,17,9,22,20,21])assert(Number.isInteger(SunriftArt.slot[id]));
+const light=Function('halo',part('const intakeBands=', 'function drawUnit(')+'return drawTrap')(noop);
 function glowSample(t){
  const strokes=[],rec={save:noop,restore:noop,scale:noop,translate:noop,transform:noop,globalAlpha:1,
-  fillRect(x,y,w,h){if(this.fillStyle==='#00e7ff')strokes.push(h)}
+  fillRect(x,y,w,h){if(this.fillStyle==='#d6ffff')strokes.push(h)}
  };
  light(rec,t);return strokes
 }
-assert.equal(glowSample(0).length,9);
+assert.equal(glowSample(0).length,13);
 assert(glowSample(0).some((v,i)=>v!==glowSample(.25)[i]));
-console.log('Nine concrete layouts, three bare Fremen footprints and nine Ordos intake lights passed');
+console.log('Nine terrain-blended concrete layouts, three bare Fremen footprints and 13 Ordos intake lights passed');
+
+// Use asymmetric padding and poses with different extents. A lit pixel in
+// the gutter should never move the center of the entire production cycle.
+{
+ const A=SunriftArt;
+ const plane=(x,y,w,h)=>{const a=new Uint8Array(32*32*4);a[3]=255;
+  for(let v=y;v<y+h;v++)for(let u=x;u<x+w;u++)a[4*(v*32+u)+3]=255;
+  return a};
+ const pose1=plane(8,4,16,24),pose2=plane(6,6,14,23);
+ assert.deepEqual(A.bounds([pose1,pose2],32,32),{x:6,y:4,width:18,height:25});
+ assert.deepEqual(A.bounds([pose2,pose1],32,32),A.bounds([pose1,pose2],32,32));
+ assert.throws(()=>A.bounds([new Uint8Array(16)],2,2),/Empty/);
+ assert.throws(()=>A.clips({columns:1,idle:[1]}),/animation/);
+ const clip=A.clips({columns:3,idle:[0,1],work:[1,2],poster:2,fps:2});
+ assert.deepEqual([null,0,.5,1].map(t=>A.frameAt(clip,t,false)),[2,0,1,0]);
+ assert.deepEqual([null,0,.5,1].map(t=>A.frameAt(clip,t,true)),[2,1,2,1]);
+ const frame=Function('SunriftArt',part('function buildingPose(', 'function vehiclePortrait(')+'return buildingPose')(A);
+ const fixture={clip,frames:[[0,1],[2,3],[4,5]]};
+ assert.equal(frame(fixture,.5,true,true),4);assert.equal(frame(fixture,null,false,false),5);
+ for(let house=0;house<4;house++)for(const id of [6,7,18,19]){
+  const sheet={width:4096,height:4608},calls=[],rec={drawImage:(...args)=>calls.push(args.slice(1,5))};
+  A.paintRig(rec,sheet,house,id,20,20,128);
+  const menu=calls.splice(0);
+  A.paintRig(rec,sheet,house,id,A.vehicle.poster,A.vehicle.poster,40);
+  assert.deepEqual(calls,menu);
+  const cell=A.rigCell({width:8192,height:9216},house,A.chassis[id],20);
+  assert.equal(cell.y,calls[0][1]*2);assert.equal(cell.w,256)
+ }
+ // Check the actual menu registration and field draw for each house. Mark
+ // the source cell so a generic substitute cannot pass a size-only test.
+ const sheet={width:1254,height:1254};
+ const art=Array.from({length:4},(_,house)=>({house}));
+ const prepare=Function('SunriftArt','atlases','harvesterSheet','canvas','atlasCell','spritePair','texturePyramid',
+  part('const harvesters=[]','function makeArt(')+'return {prepareHarvester,harvesters}')(A,art,sheet,
+  (width,height)=>({width,height,getContext:()=>({drawImage:noop,getImageData:()=>({data:new Uint8Array(width*height*4).fill(255)})})}),
+  (src,slot)=>({...src,slot,width:443,height:399}),im=>[im,im],noop);
+ const render=Function('SunriftArt','harvesters','skin','level',
+  'const inMenu=false,scale=1,density=1,elapsed=0,hd=true;'+part('function showRig(', 'function layTracks(')+'return showRig')(A,prepare.harvesters,t=>t,im=>im);
+ for(let house=0;house<4;house++){
+  const poster=prepare.prepareHarvester(house)[0];
+  assert.equal(poster.house,house);assert.equal(poster.slot,10);
+  for(let j=-32;j<32;j++){
+   const angle=j*Math.PI/16,{dir,column,mirror}=A.harvesterPose(angle);
+   assert(Math.cos(angle-dir*Math.PI/4)>=Math.cos(Math.PI/8)-1e-6);
+   assert.equal(column,[3,2,1,-1,0,-1,1,2][dir]);
+   let mirrored=false,drawn;
+   const ctx={save:noop,restore:noop,beginPath:noop,ellipse:noop,fill:noop,
+    scale:(x,y)=>{mirrored=x===-1&&y===1},drawImage:im=>{drawn=im}};
+   render(ctx,{i:8,angle,team:house},69);
+   assert.equal(mirrored,dir>0&&dir<4);assert.equal(mirrored,mirror);
+   assert.strictEqual(drawn,prepare.harvesters[house].get(column)[0]);
+   if(dir===3||dir===5)assert.strictEqual(drawn,poster)
+  }
+  for(let n=0;n<4;n++){
+   const c=A.harvesterCell(sheet,house,n);
+   assert.equal(c.x+c.w,n===3?sheet.width:A.harvesterCell(sheet,house,n+1).x);
+   assert.equal(c.y+c.h,house===3?sheet.height:A.harvesterCell(sheet,house+1,n).y)
+  }
+ }
+ assert(g.includes('if(id===8)pair=prepareHarvester(team)'));assert(!A.chassis[8]);
+ assert(g.includes('pair=vehiclePortrait(team,id)'));
+ assert(g.includes('SunriftArt.paintRig(g,armor,skin(p.team)'));
+ console.log('Pose registration, loop timing, vehicle portraits and resolution independence passed')
+}
 
 // Check actual production, including the approach lanes beyond the stop points.
 eval(code+qa+`
@@ -294,11 +370,12 @@ console.log('All four catalogs, factory and barracks events, camera bounds and m
 `;
 eval(code+qa+skirmish);
 
+// The final assault sends the tank and scout escort with four or more launchers.
 for(const scenario of [
  "setup();scale=1;\nconsole.log('Field cells',ore.length,'cliff',ore.filter(o=>walls[cell(o.x,o.y)]).length);\nfor(let a=0;a<32;a++){\n const u=spawn(8,3060,2255);u.angle=0;let q={x:u.x+Math.sin(a*Math.PI/16)*105,y:u.y-Math.cos(a*Math.PI/16)*105};\n for(let j=0;j<120;j++){\n  let x=u.x,y=u.y;if(move(u,q,.033))break;\n  if(dist(u,{x,y})>.01){\n   let t=facing(u.angle)*Math.PI/16;\n   let error=Math.abs(wrap(Math.atan2(u.x-x,y-u.y)-Math.atan2(Math.sin(t),Math.cos(t)*.819)));\n   assert(error<.122,'bad movement angle '+error)\n  }\n }\n assert(dist(u,q)<8,'could not travel in direction '+a);\n bodies.pop()\n}\nconsole.log('32 bearings passed');\nfor(let i of [0,1,2,3]){\n let p=teamUnits(i,8)[0];for(let k of [0,1,2,3])if(i!==k){\n let path=route(p,sides[k].hq,125);\n assert(path.length&&dist(path.at(-1),sides[k].hq)<125,'bad path '+i+' '+k)\n }}\nconsole.log('12 routes passed');\n",
  "setup();scale=1;let misses=0;\nfor(let t=0;t<4;t++)for(let j=0;j<4;j++)if(t!==j){let p={...teamUnits(t,8)[0]},q=sides[j].hq;for(let i=0;i<4000&&dist(p,q)>119;i++){elapsed+=.05;move(p,q,.05,118)}console.log(t,j,dist(p,q));if(dist(p,q)>119)misses++}\nassert(!misses);\n",
  "setup();scale=1;\nlet trials=0,runFrames=new Set(),fireFrames=new Set(),readyFrames=new Set();\nfor(let team=0;team<4;team++)for(let n=0;n<16;n++){\n let x=3060,y=2255,a=Math.PI/8*n,u=spawn(team===3?22:9,x,y,team),q={x:x+Math.sin(a)*122,y:y-Math.cos(a)*122};\n for(let i=0;i<250;i++){\n  elapsed+=1/60;\n  let prev={x:u.x,y:u.y},step=u.step;\n  if(move(u,q,1/60))break;\n  if(dist(prev,u)>.001){\n    assert(Math.abs(wrap(a-u.angle))<.06);\n    assert(legFrame(u)>=0&&legFrame(u)<16);runFrames.add(legFrame(u));\n    if(step!=null)assert(Math.abs(((u.step-step+1)%1)*(36*u.size*1.94*4.55/216)-Math.hypot(u.x-prev.x,(u.y-prev.y)/.683))<.001);\n  }\n }\n assert(dist(u,q)<7);trials++;bodies.pop();elapsed+=.1;\n for(let i=0;i<160;i++){elapsed+=.02;readyFrames.add(legFrame(u))}\n u.firing=true;u.shot=elapsed;\n for(let i=0;i<40;i++){elapsed+=.01;fireFrames.add(legFrame(u))}\n}\nconsole.log('run trials',trials,'frames',runFrames.size,fireFrames.size,readyFrames.size);\nassert(runFrames.size===16&&fireFrames.size===5&&readyFrames.size===4);\nsetup();scale=1;\nlet troops=our(9);selected=troops;let q={x:W-368,y:H-912};\norder(q,true);run(11);console.log(troops.map(u=>[u.order,Math.round(dist(u,q)),Math.floor(elapsed-u.walk)]));\nlet b=spawn(9,3000,2220),r=spawn(9,3080,2220,1);\nrun(1);assert(b.firing&&r.firing&&b.hp<b.max&&r.hp<r.max);console.log('shots',b.shot,r.shot,b.hp,r.hp);\ndamage(b,100);assert(fx.find(x=>x.type==='fallen'&&x.p===b));console.log('fall ok')\n",
- "setup();scale=1;\nfor(let i=0;i<165&&!finished;i++){\n if(our(8).length<3&&queue.length<2)buy(8);\n else if(credits>=520&&queue.length<3)buy(18);\n if(i%2===1){\n selected=our(18);\n const enemy=[2,1,3].find(t=>sides[t].live);if(selected.length>=6)order(sides[enemy].hq,true);\n }run(5);if(i%10===0)console.log(i*5,statsLog.spice,our(18).length,sides.map(s=>s.hq.hp),our(8).length)\n}\nconsole.log('end',elapsed,sides.map(s=>s.live))\n\nassert(finished&&sides[0].live);"
+ "setup();scale=1;\nfor(let i=0;i<165&&!finished;i++){\n if(our(8).length<3&&queue.length<2)buy(8);\n else if(credits>=520&&queue.length<3)buy(18);\n if(i%2===1){\n selected=[...our(18),...our(6),...our(7)];\n const enemy=[3,2,1].find(t=>sides[t].live);if(our(18).length>=4)order(sides[enemy].hq,true);\n }run(5);if(i%10===0)console.log(i*5,statsLog.spice,our(18).length,sides.map(s=>s.hq.hp),our(8).length)\n}\nconsole.log('end',elapsed,sides.map(s=>s.live))\n\nassert(finished&&sides[0].live);"
 ])eval(code+qa+'options={...options,map:0,faction:0,fog:false};'+scenario);
 // A single deterministic clock drives both the visible wheel and its shadow.
 const turnAt=Function(part('function windAngle','function drawWindcatcher')+';return windAngle')();

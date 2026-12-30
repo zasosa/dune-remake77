@@ -11,11 +11,13 @@ const pixelIcon=k=>{let rows=pixels[k],pal={f:'#180836',l:'#ffe995',w:'#ffffff',
 const icon=k=>pixels[k]?pixelIcon(k):'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
 document.querySelectorAll('[data-icon]').forEach(n=>{n.innerHTML=icon(n.dataset.icon);if(n.tagName==='SPAN')n.style.display='flex'});
 
-const windtrap=new Image();windtrap.src='art/windtrap.webp';
+const {chassis}=SunriftArt;
 const eliteStrip=new Image(),officerSheet=new Image();eliteStrip.src='art/commandos.webp';officerSheet.src='art/officers.webp';
 const patrol=new Image();patrol.src='art/patrol.webp';
 const armor=new Image();armor.src='art/armor.webp';
-const atlases=['art/gem-sunrift.webp','art/gem-harkonnen.webp','art/gem-ordos.webp','art/gem-fremen.webp','art/shared.webp','art/silos.webp','art/gem-sunrift-reserve.webp','art/gem-fremen-reserve.webp'].map(src=>{let img=new Image();img.src=src;return img});
+const harvesterSheet=new Image();harvesterSheet.src=SunriftArt.harvester.src;
+const pavementSheet=new Image();pavementSheet.src=SunriftArt.paving.src;
+const atlases=[...SunriftArt.atlases,'art/shared.webp','art/silos.webp','art/gem-sunrift-reserve.webp','art/gem-fremen-reserve.webp'].map(src=>{let img=new Image();img.src=src;return img});
 const W=6144,H=4608,clamp=(v,l,h)=>Math.max(l,Math.min(v,h)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),rnd=n=>Math.random()*n;
 const stats=[
 // name, size, health, price, speed, range, damage, cooldown, power
@@ -148,20 +150,57 @@ function groundGrain(){
  return tile
 }
 const grain=groundGrain();
-function padTile(seed,team){
- const c=canvas(192,192),g=c.getContext('2d'),rand=seeded(seed);g.scale(4,4);
- let grad=g.createLinearGradient(0,0,48,48);const metal=[['#e1c096','#c59d74','#b38969'],['#8d7b68','#796555','#53463f'],['#cfc5ad','#9d9c80','#81846c']][team];
- grad.addColorStop(0,metal[0]);grad.addColorStop(.8,metal[1]);grad.addColorStop(1,metal[2]);
- g.fillStyle='#734b33';g.fillRect(0,0,48,48);g.fillStyle=grad;g.fillRect(.6,.6,46.6,46.6);
- g.strokeStyle='#ffdfb4';g.lineWidth=.55;g.beginPath();g.moveTo(.9,47);g.lineTo(.9,.9);g.lineTo(47,.9);g.stroke();
- for(let i=0;i<1250;i++){
-  g.fillStyle=i%2?'#8f592820':'#fff4d741';g.fillRect(rand()*46+1,rand()*46+1,rand()*1.1+.1,rand()*.65+.1)
+// A single worn surface per footprint avoids hairline gaps between tiles at
+// fractional zoom. The terrain supplies the aggregate colour through its alpha.
+const pads=new Map();
+function padMaterial(data,n,tile,house,variant){
+ const rand=seeded(737+variant*3051+n*1357),side=n*tile;
+ const palettes=[[232,198,155],[208,175,142],[224,196,158]];
+ const [r,g,b]=palettes[house];
+ const field=Float32Array.from({length:128*128},()=>rand()-.5);
+ function noise(x,y,p){
+  let a=x/p,b=y/p,u=a|0,v=b|0;
+  a-=u;b-=v;a*=a*(3-2*a);b*=b*(3-2*b);
+  const j=u+128*v;
+  return ((1-a)*field[j]+a*field[j+1])*(1-b)+((1-a)*field[j+128]+a*field[j+129])*b
  }
- for(let x of [3,45])for(let y of [3,45]){circle(g,x,y+.31,.89,'#ffdea4');circle(g,x,y,.81,'#7b5737');circle(g,x-.19,y-.21,.47,'#b78d5a')}
- for(let a=0;a<4;a++){g.rotate(Math.PI/2);g.translate(0,-48);g.fillStyle='#72503b99';g.fillRect(21,.5,6,1.3);g.fillStyle='#ebcc98';g.fillRect(21,1.8,6,.45)}
- return c
+ const tones=Array.from({length:n*n},()=>rand()*11-5.5);
+ const k=48/tile;
+ for(let y=0,d=0;y<side;y++)for(let x=0;x<side;x++){
+  const u=(x+.5)*k,v=(y+.5)*k,col=x%tile,row=y%tile;
+  const edge=Math.min(x,y,side-x-1,side-y-1)*k;
+  const joint=Math.min(col,row,tile-1-col,tile-1-row)*k;
+  const cloud=noise(u,v,12),grit=noise(u,v,2.1),sand=noise(u,v,5.7);
+  const grain=rand()+rand()-1;
+  // Sand eats into the outer edge unevenly. Internal joints retain a small
+  // sun-facing lip and a dark hairline. No perimeter frame or drop shadow.
+  const wear=clamp((edge+4*sand+1.9*grit+grain*.65)/5.6,0,1);
+  const seam=clamp(1-joint/.63,0,1);
+  const lip=clamp(1-Math.abs(Math.min(col,row)*k-.76)/.58,0,1);
+  const dust=clamp(.54*cloud+.37*sand+.14*grain+.12,0,.62);
+  const light=tones[Math.floor(y/tile)*n+Math.floor(x/tile)]+cloud*20+grit*19+grain*18+
+   (lip*37-seam*120)*(1-dust)+(grain>.76?25:0);
+  // Retain the supplied stone aggregate and the fine fittings on each slab.
+  const coat=.42;
+  data[d]=(1-coat)*r+coat*data[d]+light-8*dust;d++;
+  data[d]=(1-coat)*g+coat*data[d]+light-20*dust;d++;
+  data[d]=(1-coat)*b+coat*data[d]+light-32*dust;d++;
+  data[d++]=255*clamp((.64+grit*.14+grain*.075-dust*.38+seam*.25+lip*.12)*(.37+.63*wear),.04,.93)
+ }
 }
-const pads=names.map((_,t)=>t===3?null:Array.from({length:6},(_,i)=>padTile(i+10,t)));
+function pavement(n,house,variant){
+ const key=house+':'+n+':'+variant;
+ if(!pads.has(key)){
+  const tile=TILE*4,side=tile*n,c=canvas(side,side),g=c.getContext('2d');
+  const ref=SunriftArt.paving,[x,y,s]=ref.rect[n];
+  const sx=pavementSheet.naturalWidth/ref.width,sy=pavementSheet.naturalHeight/ref.height;
+  g.drawImage(pavementSheet,x*sx,(y+(house===1?ref.darkRow:0))*sy,s*sx,s*sy,0,0,side,side);
+  const im=g.getImageData(0,0,side,side);
+  padMaterial(im.data,n,tile,house,variant);g.putImageData(im,0,0);
+  texturePyramid(c);pads.set(key,c)
+ }
+ return pads.get(key)
+}
 function hdOre(o){
  const size=o.r*2+40,N=1.25,can=canvas(Math.round(size*N),Math.round(size*N)),g=can.getContext('2d'),random=seeded((o.x*935+o.y*277)|0);
  let ns=Float32Array.from({length:16384},()=>random()-.5),w=can.width;
@@ -210,7 +249,8 @@ function halo(g,x,y,r,center,edge){
 // taking the command and infantry slots in the Fremen roster.
 const roster=[0,1,2,3,4,5,16,17,23,6,7,8,9,18,19,20];
 const spriteId=(team,i)=>team===3&&i===0?15:team===3&&i===9?22:i;
-function atlasCell(src,idx,cols=4){
+function atlasCell(src,idx,cols=4,registered=false){
+ if(!Number.isInteger(idx)||idx<0||idx>=cols*cols)throw Error('Invalid atlas slot '+idx);
  const a=src.width/cols,c=canvas(a,a),g=c.getContext('2d');
  // The portrait sheet has an asymmetric gutter. Crop each cell at its true seam.
  if(cols===2){
@@ -218,6 +258,7 @@ function atlasCell(src,idx,cols=4){
   const k=Math.min(1,a/w);
   g.drawImage(src,x,(idx>>1)*a,w,a,0,0,w*k,a*k)
  }else g.drawImage(src,(idx%cols)*a,Math.floor(idx/cols)*a,a,a,0,0,a,a);
+ if(registered)return c;
  const rgba=g.getImageData(0,0,a,a).data;
  let l=a,t=a,r=0,b=0;
  for(let j=0;j<a*a;j++)if(rgba[j*4+3]>82){let x=j%a,y=(j/a)|0;l=Math.min(x,l);r=Math.max(x,r);t=Math.min(y,t);b=Math.max(y,b)}
@@ -236,66 +277,39 @@ function reserveArt(team,idx){
  const side=team===3?1:0;
  return reserve[side][idx]??=atlasCell(atlases[6+side],idx)
 }
-// Windcatcher rig, drawn in the local coordinates of the Fremen atlas cell.
-// The lower masonry is stationary. Cut away both the old sails and the baked
-// wheel shadow, including the scraps above the awnings. Rebuild the hidden mast.
-let catchBase,catchLow,catchWheel,catchShade;
+// Use the standing tower from the new Fremen sheet. The six fabric panels
+// pivot as one projected wheel, separately from the mast and awnings.
+let catchBase,catchWheel,catchShade;
 function rigWindcatcher(source){
- const W=405,H=419;
- const tower=canvas(W,H),g=tower.getContext('2d');
- function path(p,color,stroke,width=1){
-  g.beginPath();for(let [x,y] of p)g.lineTo(x,y);g.closePath();
-  if(color){g.fillStyle=color;g.fill()}
-  if(stroke){g.strokeStyle=stroke;g.lineWidth=width;g.stroke()}
- }
- g.save();
- path([[0,239],[44,226],[53,218],[73,228],[100,233],[110,233],[105,240],[124,232],[150,251],[187,260],[212,232],[227,234],[262,259],[275,295],[294,311],[310,316],[314,324],[307,327],[306,362],[295,374],[244,419],[0,419]]);
- g.clip();g.drawImage(source,0,0,W,H);g.restore();
- // Foot of the turning head. A ring of wood conceals the stationary joint.
- for(let [y,w,h,c] of [[249,52,26,'#362014'],[247,49,24,'#8b5935'],[242,46,22,'#41291c'],[240,44,21,'#b18355'],[238,40,18,'#62422e']]){
-  g.beginPath();g.ellipse(168,y,w,h,0,0,Math.PI*2);g.fillStyle=c;g.fill()
- }
- for(let n=-2;n<=2;n++)path([[168+n*18,255-Math.abs(n)*3],[168+n*20,272-Math.abs(n)*4]],null,'#34251c',2);
- path([[151,118],[183,113],[198,241],[141,244]],'#432816','#24170f',4);
- for(let i=0;i<10;i++){
-  let y=133+11.4*i;
-  path([[152-i,y],[185+i,y-2],[185+i,y+4],[152-i,y+6]],i%2?'#925c36':'#764c2f','#201513',2)
- }
- for(let [x,d] of [[146,-11],[179,16]]){
-  path([[x,121],[x+7,121],[x+d+9,249],[x+d,251]],'#a07246','#281817',3);
-  path([[x+2,127],[x+d+2,248]],null,'#ebc58c',1.6)
- }
- // The sail rig is a separate premultiplied texture, rotated in the rotor's
- // local plane and then projected. No rotating square or duplicate sprite.
+ const tower=canvas(300,450),g=tower.getContext('2d');
+ g.save();g.translate(-104,-32);
+ g.beginPath();for(const [x,y] of [[104,280],[231,280],[242,163],[257,162],[276,281],[312,280],[404,384],[404,482],[104,482]])g.lineTo(x,y);
+ g.closePath();g.clip();g.drawImage(source,0,0,512,512);g.restore();
+ // Restore the part of the wooden mast hidden behind the original sails.
+ const line=(x,y,x2,y2,color,w)=>{g.beginPath();g.moveTo(x,y);g.lineTo(x2,y2);g.strokeStyle=color;g.lineWidth=w;g.stroke()};
+ for(const [c,w] of [['#2d1a0e',16],['#986640',12],['#deb984',3]])line(151,125,151,244,c,w);
+ for(const x of [139,164]){line(151,134,x,254,'#291d14',5);line(151,134,x,254,'#ab875f',2)}
+ for(const y of [156,191,218,242])line(143,y,159,y+1,'#3c291b',4);
  const rotor=canvas(552,552),r=rotor.getContext('2d');
  r.translate(276,276);r.scale(2,2);
  function stroke(c,w){r.strokeStyle=c;r.lineWidth=w;r.stroke()}
  function rope(x,y,u,v,c,w){r.beginPath();r.moveTo(x,y);r.lineTo(u,v);stroke(c,w)}
- for(let j=0;j<8;j++){
-  r.rotate(Math.PI/4);
-  r.beginPath();r.moveTo(28,5);r.quadraticCurveTo(66,22,119,2);
-  r.quadraticCurveTo(91,47,86,85);r.quadraticCurveTo(70,42,25,14);r.closePath();
-  let cloth=r.createLinearGradient(99,4,65,74);
-  ['#b58455','#efd097','#fff1c8','#f3d8a4','#b48557'].forEach((c,i)=>cloth.addColorStop(i/4,c));
-  r.fillStyle=cloth;r.fill();stroke('#372216',2.3);
+ for(let j=0;j<6;j++){
+  r.rotate(Math.PI/3);
+  rope(127,0,63.5,110,'#33241c',1.3);
+  r.beginPath();r.moveTo(24,2);r.lineTo(123,2);r.quadraticCurveTo(101,14,100,36);
+  r.quadraticCurveTo(60,27,29,28);r.quadraticCurveTo(37,15,24,2);r.closePath();
+  let cloth=r.createLinearGradient(63,1,60,34);
+  ['#ad7748','#e4bf86','#fcebc7','#ebd4a7','#b08657'].forEach((c,i)=>cloth.addColorStop(i/4,c));
+  r.fillStyle=cloth;r.fill();stroke('#392119',2.1);
   r.save();r.clip();
-  r.fillStyle='#a26c394c';
-  for(const [x,y,u,v] of [[120,2,82,28],[86,85,89,40],[18,11,52,28],[117,3,85,10],[84,83,71,52]]){
-   r.beginPath();r.moveTo(x,y);r.lineTo(u,v);r.lineTo(x-4,y+9);r.closePath();r.fill()
-  }
-  r.beginPath();r.moveTo(106,10);r.quadraticCurveTo(88,43,80,72);stroke('#bd8b5366',1.35);
-  if(j===1||j===5){
-   r.beginPath();r.moveTo(117,4);r.lineTo(100,25);r.lineTo(91,9);r.closePath();r.fillStyle='#307d76';r.fill()
-  }
+  for(const x of [51,86]){r.beginPath();r.moveTo(x+5,1);r.quadraticCurveTo(x-2,14,x-5,36);stroke('#225d58',5);stroke('#47998e',2)}
   r.restore();
-  for(let [y,w,c] of [[0,7.4,'#211711'],[0,4.1,'#80512f'],[-1,1.5,'#dfa664']])rope(6,y,128,y,c,w);
-  rope(122,-3,122,3,'#34251b',2.2);
-  r.beginPath();r.moveTo(125,1);r.quadraticCurveTo(110,51,88,89);stroke('#402819',1.5)
+  for(const [y,w,c] of [[0,6,'#271a13'],[0,3.5,'#966d47'],[-1,1.2,'#e4ba79']])rope(6,y,128,y,c,w)
  }
  const shadow=canvas(276,276),s=shadow.getContext('2d');
  s.drawImage(rotor,0,0,276,276);s.globalCompositeOperation='source-in';s.fillStyle='#28140f';s.fillRect(0,0,276,276);
- [catchBase,catchLow]=spritePair(tower,92);texturePyramid(tower);
- catchWheel=rotor;texturePyramid(rotor);catchShade=shadow;texturePyramid(shadow)
+ catchBase=tower;catchWheel=rotor;texturePyramid(rotor);catchShade=shadow;texturePyramid(shadow)
 }
 function windAngle(t,x,y){
  // Integrate a prevailing wind plus a gradual gust. The derivative stays
@@ -305,53 +319,114 @@ function windAngle(t,x,y){
 }
 function drawWindcatcher(g,w,h,angle,shadow=false,pixels=scale*density){
  const size=Math.max(w,h)*pixels*.62;
- g.save();g.translate(-w/2,-h/2);g.scale(w/405,h/419);
+ g.save();g.translate(-w/2,-h/2);g.scale(w/300,h/450);
  // The projected silhouette uses the same angle and geometry as the fabric.
- if(shadow){g.translate(285,276);g.transform(.98,0,-.55,.49,0,0);g.globalAlpha*=.33}
- else g.translate(161,130);
- g.transform(.956,-.201,-.04,.95,0,0);
+ if(shadow){g.translate(291,269);g.transform(1,0,-.47,.53,0,0);g.globalAlpha*=.33}
+ else g.translate(151,127);
+ g.transform(.975,-.095,-.035,.925,0,0);
  g.rotate(angle);g.drawImage(level(shadow?catchShade:catchWheel,size),-138,-138,276,276);
  g.restore();
  if(shadow)return;
- g.save();g.translate(-w/2,-h/2);g.scale(w/405,h/419);
+ g.save();g.translate(-w/2,-h/2);g.scale(w/300,h/450);g.translate(-10,-3);
  // The hub's specular highlight stays on the sun-facing side.
  for(let [x,y,r,c] of [[161,130,16,'#22140e'],[161,129,13,'#a66b3e'],[160,127,11,'#efbe7f'],[161,130,10,'#51301e'],[161,130,8,'#b68150'],[159,127,4,'#edc489']])circle(g,x,y,r,c);
  g.restore()
 }
 
 
-// The supplied 640px Ordos illustration has its own tilted platform.
-// These paths retain only the three intake housings, pipework and pump.
-// Mask once when the atlas loads. The untouched source stays in art/.
-const trapFrame={left:55,top:102,width:510,height:370};
-function windtrapFrame(){
- const {left,top,width,height}=trapFrame;
- const c=canvas(width,height),g=c.getContext('2d');
- g.translate(-left,-top);
- const shells=[
-  'M58 282 L58 236 Q59 173 100 161 L100 155 133 144 C179 135 223 181 226 230 L236 232 257 241 Q266 243 265 256 L257 266 288 281 277 315 269 316 269 326 256 333 242 335 229 331 215 339 180 329 180 317 163 327 Z',
-  'M283 234 L283 197 Q285 136 329 122 L329 117 364 106 C392 100 435 115 446 179 L464 188 482 200 484 206 Q495 205 504 226 L520 242 Q531 252 525 275 L536 279 536 290 517 306 497 307 473 301 414 287 Z',
-  'M269 375 L269 334 Q272 264 317 247 L317 243 353 233 Q414 233 436 292 L441 294 Q446 269 464 276 L488 283 500 291 501 340 520 348 Q550 345 551 372 L560 377 560 386 535 399 517 395 517 408 Q505 420 486 417 L483 412 Q453 433 416 415 L415 405 385 425 Z',
-  'M147 386 L163 379 Q168 335 205 341 Q221 343 235 357 L284 400 Q295 411 294 433 L301 437 301 445 286 452 Q270 467 255 460 L240 469 217 457 217 443 225 437 183 393 176 391 162 406 147 399 Z'
- ];
- for(const path of shells){
-  g.save();g.clip(new Path2D(path));g.drawImage(windtrap,0,0,640,640);g.restore()
+// A registered asset owns its shared trim, playback and both display resolutions.
+// All animation frames are aligned before generating mip levels and portraits.
+const buildings=Array.from({length:4},()=>[]),sheetImages=new Map();
+for(const {src} of Object.values(SunriftArt.assets))if(src&&!sheetImages.has(src)){
+ const image=new Image();image.src=src;sheetImages.set(src,image)
+}
+function prepareBuilding(house,id,atlas){
+ const style=SunriftArt.profile(house,id),clip=SunriftArt.clips(style);
+ const mill=style.effect==='sails';
+ if(mill)rigWindcatcher(atlas);
+ const sheet=mill?catchBase:style.src?sheetImages.get(style.src):atlas;
+ const width=sheet.width/clip.columns,height=sheet.height/clip.rows;
+ if(!Number.isInteger(width)||!Number.isInteger(height))throw Error('Uneven building sheet '+id);
+ const frames=[],raw=[];
+ for(const n of clip.used){
+  const src=canvas(width,height),g=src.getContext('2d');
+  g.drawImage(sheet,-width*(n%clip.columns),-height*Math.floor(n/clip.columns));
+  raw[n]=src
  }
- texturePyramid(c);return c
+ const crop=SunriftArt.bounds(clip.used.map(n=>raw[n].getContext('2d').getImageData(0,0,width,height).data),width,height,style);
+ const box=fitBuilding(foundationFor(id,house),crop,style);
+ for(const n of clip.used){
+  const frame=canvas(crop.width,crop.height);
+  frame.getContext('2d').drawImage(raw[n],-crop.x,-crop.y);
+  texturePyramid(frame);
+  frames[n]=spritePair(frame,Math.round(stats[id][1]*.88))
+ }
+ // Built-in effects use the visible trim. A standalone sheet can register
+ // its effects against the full cell including any animation gutter.
+ const effectBox=style.src?{x:-crop.x/crop.width,y:-crop.y/crop.height,w:width/crop.width,h:height/crop.height}:{x:0,y:0,w:1,h:1};
+ const asset={style,clip,frames,box,effectBox};
+ buildings[house][id]=asset;
+ return [0,1].map(q=>{
+  const frame=frames[clip.poster][q];
+  if(!mill)return frame;
+  const out=canvas(frame.width,frame.height),g=out.getContext('2d');
+  g.drawImage(frame,0,0);g.translate(frame.width/2,frame.height/2);
+  drawWindcatcher(g,frame.width,frame.height,0,false,1);
+  texturePyramid(out);return out
+ })
+}
+function buildingPose(asset,t,working,high){
+ return asset.frames[SunriftArt.frameAt(asset.clip,t,working)][high?0:1]
+}
+// A menu portrait is a trimmed still of the same layers and heading as the
+// battlefield rig. The sheet can be rebaked at a new resolution.
+function vehiclePortrait(house,id){
+ const {poster}=SunriftArt.vehicle;
+ const size=SunriftArt.rigCell(armor,house,chassis[id],poster).w;
+ const c=canvas(size,size),g=c.getContext('2d');
+ g.translate(size/2,size/2);
+ SunriftArt.paintRig(g,armor,house,id,poster,poster,size);
+ const box=SunriftArt.bounds([g.getImageData(0,0,size,size).data],size,size,{alpha:60});
+ const im=canvas(box.width,box.height);
+ im.getContext('2d').drawImage(c,-box.x,-box.y);
+ texturePyramid(im);
+ return spritePair(im,Math.max(60,Math.round(stats[id][1]*1.15)))
+}
+const harvesters=[];
+function prepareHarvester(house){
+ const {slot,columns,poster,poses}=SunriftArt.harvester;
+ const frames=harvesters[house]=new Map();
+ frames.set(-1,spritePair(atlasCell(atlases[house],slot),88));
+ for(let column=0;column<columns;column++){
+  const {x,y,w,h}=SunriftArt.harvesterCell(harvesterSheet,house,column);
+  const crop=canvas(w,h),g=crop.getContext('2d');
+  g.drawImage(harvesterSheet,x,y,w,h,0,0,w,h);
+  const box=SunriftArt.bounds([g.getImageData(0,0,w,h).data],w,h,{alpha:116});
+  const frame=canvas(box.width,box.height);
+  frame.getContext('2d').drawImage(crop,-box.x,-box.y);
+  texturePyramid(frame);
+  frames.set(column,spritePair(frame,88))
+ }
+ return frames.get(poses[poster])
 }
 function makeArt(){
  for(let team=0;team<4;team++){
   [hdSprites[team][24],classicSprites[team][24]]=spritePair(atlasCell(officerSheet,team,2),70);
-  roster.forEach((i,idx)=>{
-   // Uploaded cell 16 is a worm. Spice silos live on a separate strip.
-   const frame=team===2&&i===3?windtrapFrame():i===23?atlasCell(atlases[5],team):atlasCell(atlases[team],idx>8?idx-1:idx);
-   let id=spriteId(team,i),[a,b]=spritePair(frame,Math.round(stats[id][1]*.88));
-   hdSprites[team][id]=hdSprites[team][i]=a;
-   classicSprites[team][id]=classicSprites[team][i]=b
+  roster.forEach(i=>{
+   const id=spriteId(team,i);
+   let pair;
+   if(id===8)pair=prepareHarvester(team);
+   else if(chassis[id]!=null)pair=vehiclePortrait(team,id);
+   else{
+    const custom=SunriftArt.assets[team+':'+id]?.src;
+    const frame=custom?null:i===23?atlasCell(atlases[5],team):atlasCell(atlases[team],SunriftArt.slot[id],4,!!BUILDING_SPECS[id]);
+    pair=BUILDING_SPECS[id]?prepareBuilding(team,id,frame):spritePair(frame,Math.round(stats[id][1]*.88))
+   }
+   hdSprites[team][id]=hdSprites[team][i]=pair[0];
+   classicSprites[team][id]=classicSprites[team][i]=pair[1]
   })
  }
- rigWindcatcher(hdSprites[3][3]);
- for(let t=0;t<4;t++)[hdSprites[t][21],classicSprites[t][21]]=spritePair(atlasCell(atlases[t],15),115);
+ for(let t=0;t<4;t++)[hdSprites[t][21],classicSprites[t][21]]=spritePair(atlasCell(atlases[t],SunriftArt.slot[21]),115);
  [hdSprites[0][12],classicSprites[0][12]]=spritePair(reserveArt(0,13),103);
  for(let [index,id,size] of [[1,13,31],[2,14,57]]){
   [hdSprites[0][id],classicSprites[0][id]]=spritePair(atlasCell(atlases[4],index),size)
@@ -363,7 +438,7 @@ function portrait(c,i,team=0){
  let a=level(sprites[skin(team)][i],c.width*.85),g=c.getContext('2d'),k=.93*Math.min(c.width/a.width,c.height/a.height);
  g.imageSmoothingEnabled=hd;g.imageSmoothingQuality='high';g.clearRect(0,0,c.width,c.height);
  g.drawImage(a,(c.width-k*a.width)/2,(c.height-k*a.height)/2,k*a.width,k*a.height);
- if(i===3&&skin(team)===2)trapInset(g,c,a,k,0)
+
 }
 let overview=null;
 let bodies,ore,fx,bullets,selected,mode,queue,credits,elapsed,rate,finished,groups,nextRaid,cam,drag,hover,scale,sw,sh,unlocked=false,ac,sound=false,nt,noticeUntil=0,tab=0;
@@ -397,7 +472,7 @@ const BUILDING_SPECS={
  0: {n:3,rear:4},                                 // HQ
  15:{n:3,rear:4},                                 // Sietch
  1: {n:3,rear:4,exits:[
-   [-.31,-.74,40,44],[.33,.83,40,44],[.23,.94,40,44],[.22,.76,46,36]
+   [.32,.83,40,44],[-.31,-.74,40,44],[.23,.94,40,44],[-.15,-.57,46,36]
  ]},
  2: {n:3,rear:4,exits:[
    [-.15,-.67,36,38],[-.16,-.64,36,38],[-.24,-.72,36,38],[-.10,-.58,36,38]
@@ -413,25 +488,12 @@ function foundationFor(i,house){
  const spec=BUILDING_SPECS[i];
  if(!spec)throw Error('Missing foundation for '+i);
  const {n,rear}=spec,span=n*TILE,half=span/2;
- // Reserve a thin rim on the concrete. A tall sprite may extend north into
- // its rear clearance. Only that clearance extends past the concrete.
- const rim=spec.rim??(house===3?1:n+1);
- return {n,span,half,rim,concrete:house!==3,rx:half,up:half+rear,down:half,
-  anchor:spec.anchors?.[house]??.5,exit:spec.exits?.[house]??spec.exit}
+ return {n,span,half,concrete:house!==3,rx:half,up:half+rear,down:half,
+  exit:spec.exits?.[house]??spec.exit}
 }
 function foundation(i,t=0){return foundationFor(i,skin(t))}
-function fitBuilding(pad,im){
- // Coordinates relative to pad center. Fit the trimmed opaque frame using
- // one scale factor, even for the pixel-art and very high resolution sets.
- const {half,up,rim,anchor}=pad;
- if(!(im.width>0&&im.height>0&&anchor>=0&&anchor<=1&&rim>=0&&rim<half))
-  throw Error('Invalid building frame or ground anchor');
- const k=Math.min((half-rim)/Math.max(anchor,1-anchor)/im.width,(half+up-2*rim)/im.height);
- const w=im.width*k,h=im.height*k;
- // Keep the sole close to the front seam. Short, wide buildings sit closer
- // to the center so they don't leave a whole empty strip behind them.
- const bottom=Math.min(half-rim,h*.5+pad.span*.10);
- return {w,h,x:(.5-anchor)*w,y:bottom-h*.5}
+function fitBuilding(pad,im,style={}){
+ return SunriftArt.layout(pad,im,style)
 }
 function aligned(p,pad){return (p.x-pad.half)%TILE===0&&(p.y-pad.half)%TILE===0}
 function supported(p,pad){
@@ -593,7 +655,7 @@ function setup(){
   if(desert)set(23,10,1);
   set(3,desert?12:11,desert?1:0);
   set(4,0,6);set(4,7,10);
-  if(!t&&role!==2){set(3,0,3);set(16,desert?2:10,desert?8:1)}
+  if(!t&&role!==2){set(3,0,3);set(16,desert?1:10,desert?8:1)}
   const home={x:ox+336,y:oy+262};
   sides.push({hq,home,live:true,bank:[420,650,1020][options.difficulty],raid:[56,72,64,42][role]*pace(),train:(18+t*3)*pace(),count:0,waves:0,dx,dy,corner,fac:desert?barracks:factory});
   const port=door(ref),miner=put(8,port.stop.x-ox,port.stop.y-oy,port.angle);
@@ -605,7 +667,7 @@ function setup(){
    put(24,cx,206,3.57);
    for(const y of [184,228])for(const dx of [-60,-24,24,60])put(22,cx+dx,y,3.62);
    if(!t){
-    const backup=put(8,208,428);
+    const backup=put(8,268,428);
     backup.field=nearest(backup,ore.filter(o=>Math.abs(backup.y-o.y)>260));
     for(const dx of [-60,60])put(7,cx+dx,274,3.62);
     put(18,cx,274,3.62);
@@ -621,7 +683,7 @@ function setup(){
    for(const y of [466,519])put(7,477,y,2.14);
    for(const x of [432,551])put(6,x,375,3.96)
   }else if(!t){
-   const backup=put(8,96,310);backup.field=nearest(backup,ore.filter(o=>Math.abs(backup.y-o.y)>260));
+   const backup=put(8,94,285);backup.field=nearest(backup,ore.filter(o=>Math.abs(backup.y-o.y)>260));
    put(7,81,475);put(7,176,491);put(6,366,361);put(6,423,361);put(6,422,425);put(18,443,497)
   }else if(role===1){put(19,426,392);put(6,445,465)}
   else if(role===0){put(6,423,389);put(18,445,465)}
@@ -1484,22 +1546,25 @@ function makeCrystals(r){
  for(let j=0;j<110;j++){let v=rnd(6.283),m=Math.sqrt(rnd(1))*k;g.fillStyle=['#a94813aa','#db7129a0','#ec9224aa','#ffb433a0','#c86316aa','#97361577'][Math.floor(rnd(6))];g.fillRect(Math.floor(cx+Math.cos(v)*m),Math.floor(cy+Math.sin(v)*m*.72),1+rnd(2),1+rnd(2))}
  }return a}
 // The same 32 physical headings are projected into the camera for each faction.
-const chassis={6:0,7:1,8:2,18:3,19:4},mount={6:5,7:6,18:7,19:8};
 function facing(a){return (Math.round(Math.atan2(Math.sin(a)*.819,Math.cos(a))*16/Math.PI)+32)%32}
 function showRig(g,p,s){
- const row=chassis[p.i],gun=mount[p.i],sz=s*(p.i===19?1.55:1.39),bearing=p.aim??p.angle;
- function blit(i,a,x,y){
-  g.drawImage(armor,128*facing(a),128*(skin(p.team)*9+i),128,128,x-sz/2,y-sz/2,sz,sz)
- }
+ const sz=s*(p.i===19?1.55:1.39),bearing=p.aim??p.angle;
  g.save();
  g.fillStyle='rgba(48,22,9,.33)';g.beginPath();g.ellipse(3,6,s*.39,s*.28,0,0,Math.PI*2);g.fill();
  const resolution=inMenu?1:scale*density;g.shadowColor='#281711bc';g.shadowOffsetX=resolution*s*.077;g.shadowOffsetY=resolution*s*.088;g.shadowBlur=hd?1.3*resolution:0;
  if(p.hit>0)g.filter='brightness(1.85)';
- blit(row,p.angle,0,0);
- if(gun!=null){
-  g.shadowOffsetX=g.shadowOffsetY=1.6*scale*density;
-  const r=clamp(1-(elapsed-(p.shot??-1))/.15,0,1)*s*.051;
-  blit(gun,bearing,-Math.sin(bearing)*r,Math.cos(bearing)*r);
+ if(p.i===8){
+  const {column,mirror,dir}=SunriftArt.harvesterPose(p.angle);
+  const im=harvesters[skin(p.team)].get(column)[hd?0:1];
+  const span=s*(dir%2?1.02:dir%4===2?1.06:.96);
+  const k=span/Math.max(im.width,im.height),w=im.width*k,h=im.height*k;
+  const bounce=elapsed-p.walk<.1?.42*Math.sin(elapsed*22+p.x*.031):0;
+  if(mirror)g.scale(-1,1);
+  g.drawImage(level(im,span*resolution),-w/2,-h/2-s*.05+bounce,w,h)
+ }else{
+  const recoil=clamp(1-(elapsed-(p.shot??-1))/.15,0,1)*s*.051;
+  SunriftArt.paintRig(g,armor,skin(p.team),p.i,facing(p.angle),facing(bearing),sz,
+   -Math.sin(bearing)*recoil,Math.cos(bearing)*recoil,1.6*resolution)
  }
  g.restore();
  if(p.i===8&&p.order==='mine'&&!p.returning&&elapsed-p.walk>.14&&p.carry>0&&p.carry<LOAD){
@@ -1518,27 +1583,18 @@ function layTracks(g){
   }g.restore()
  }
 }
-function paintFoundation(g,pad,house,pixels){
- // Fremen build on open rock. Keep the same invisible reservation for
- // placement, navigation, door clearances and hit testing.
+function paintFoundation(g,pad,house,pixels,gx=0,gy=0){
+ // Use the same world-locked material for a preview and the final structure.
  if(!pad.concrete)return;
  const {span,n,half}=pad;
- g.save();g.translate(-half,-half);
- g.fillStyle=['#98704b','#594438','#716754'][house];g.fillRect(0,0,span,span);
- g.save();g.globalAlpha*=.94;
- for(let row=0;row<n;row++)for(let col=0;col<n;col++){
-  const slab=level(pads[house][(row*3+col*5+row*col)%pads[house].length],TILE*pixels);
-  g.drawImage(slab,col*TILE,row*TILE,TILE,TILE)
- }
- g.restore();
- g.fillStyle='#ffedc76b';g.fillRect(0,0,span,1);g.fillRect(0,0,1,span);
- g.fillStyle='#35211980';g.fillRect(0,span-1.45,span,1.45);g.fillRect(span-1,0,1,span);
- g.restore()
+ const variant=((gx*17+gy*31)>>>0)%3;
+ const surface=pavement(n,house,variant);
+ g.drawImage(level(surface,span*pixels),-half,-half,span,span)
 }
 function basePad(p){
  if(!p.pad.concrete)return;
  ctx.save();ctx.translate(p.x,p.y);
- paintFoundation(ctx,p.pad,skin(p.team),scale*density);
+ paintFoundation(ctx,p.pad,skin(p.team),scale*density,(p.x-p.pad.half)/TILE,(p.y-p.pad.half)/TILE);
  ctx.restore()
 }
 function previewFoundation(g,b,ok){
@@ -1559,20 +1615,42 @@ function previewFoundation(g,b,ok){
   g.beginPath();g.moveTo(-7,-9);g.lineTo(0,2);g.lineTo(7,-9);g.stroke();g.restore()
  }
  const label=n+'×'+n;
- g.translate(0,-half-10/scale);g.scale(1/scale,1/scale);
+ const art=buildings[skin(b.team)][b.i].box;
+ g.translate(0,Math.min(-half,art.y-art.h/2)-10/scale);g.scale(1/scale,1/scale);
  g.fillStyle='#17171aeb';g.fillRect(-20,-10,40,19);
  g.fillStyle=ink;g.textAlign='center';g.font='bold 12px Arial';g.fillText(label,0,4);
  g.restore()
 }
 
-function projectedShade(g,im,w,h,airborne){
- // Project a silhouette away from the light, then anchor the foot of the sprite.
- g.save();g.translate(0,airborne?32:h*.34);g.transform(.98,0,-.55,airborne?.85:.49,4,0);
- let shade=silhouettes.get(im);
- if(!shade){shade=canvas(im.width,im.height);let c=shade.getContext('2d');c.drawImage(im,0,0);c.globalCompositeOperation='source-in';c.fillStyle='#28160e';c.fillRect(0,0,im.width,im.height);silhouettes.set(im,shade)}
- g.globalAlpha=.41;g.drawImage(shade,-w/2,airborne?-h/2:-h*.87,w,h);g.restore();
-}
+// Both shadows are generated from the registered pose, including replacements.
+// Fade the roof out of the contact pass so only the foot darkens the ground.
 const silhouettes=new WeakMap();
+function groundShadows(im){
+ if(silhouettes.has(im))return silhouettes.get(im);
+ const k=Math.min(1,420/Math.max(im.width,im.height));
+ const w=Math.max(1,Math.round(im.width*k)),h=Math.max(1,Math.round(im.height*k));
+ const shape=canvas(w,h),c=shape.getContext('2d');
+ c.drawImage(im,0,0,w,h);c.globalCompositeOperation='source-in';
+ c.fillStyle='#351e12';c.fillRect(0,0,w,h);
+ const rim=Math.ceil(Math.max(w,h)*.085),contact=canvas(w+rim*2,h+rim*2),s=contact.getContext('2d');
+ s.shadowBlur=Math.max(1,rim*.37);s.shadowColor='#341908';
+ s.drawImage(shape,rim,rim);s.globalCompositeOperation='destination-in';
+ const gradient=s.createLinearGradient(0,rim+h*.42,0,rim+h);
+ gradient.addColorStop(0,'#0000');gradient.addColorStop(.55,'#0009');gradient.addColorStop(1,'#000');
+ s.fillStyle=gradient;s.fillRect(0,0,contact.width,contact.height);
+ const layers={shape,contact,x:rim/w,y:rim/h};
+ silhouettes.set(im,layers);return layers
+}
+function projectedShade(g,im,w,h){
+ const {shape,contact,x,y}=groundShadows(im);
+ g.save();g.globalAlpha*=.39;
+ // Sun from the upper left. Keep the base against the ground while the
+ // upper structure projects right, across both the pad and surrounding soil.
+ g.translate(0,h*.445);g.transform(1,0,-.47,.53,0,0);
+ g.drawImage(shape,-w/2,-h*.945,w,h);g.restore();
+ g.save();g.globalAlpha*=.72;
+ g.drawImage(contact,-w*(.5+x)+.6,-h*(.5+y)+1.5,w*(1+2*x),h*(1+2*y));g.restore()
+}
 const stencil=canvas(330,330);
 function flyover(g){
  let t=(elapsed+37)%55,angle=0;
@@ -1673,10 +1751,12 @@ function worksState(p){
  }
  return {amount,exit:clamp(1-(elapsed-(p.released??-5))/.92,0,1)}
 }
-function animateWorks(g,p,w,h){
+function animateWorks(g,p,w,h,asset){
  const t=elapsed,house=skin(p.team),col=colors[p.team],phase=t+p.x*.03+p.y*.05;
  const {amount,exit}=worksState(p),lit=amount>0||exit>0;
- g.save();g.scale(w/200,h/200);g.translate(-100,-100);
+ // All lamps, doors and moving parts follow the same frame transform.
+ const box=asset.effectBox;
+ g.save();g.translate(w*(box.x-.5),h*(box.y-.5));g.scale(w*box.w/200,h*box.h/200);
  const line=(x,y,u,v,c,size)=>{g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.strokeStyle=c;g.lineWidth=size;g.stroke()};
  const glow=(x,y,r,c)=>halo(g,x,y,r,c,c.slice(0,7)+'00');
  function spark(x,y,clock){
@@ -1688,19 +1768,20 @@ function animateWorks(g,p,w,h){
    g.globalAlpha=1-u;line(x+u*dx,y+u*(dy+36*u),x+u*dx+dx*.09,y+u*(dy+36*u)+u*7-2,i%2?'#ffb02c':'#ffedac',1.5)
   }g.globalAlpha=1
  }
- function motor(x,y,rx,ry,clock,paint){
-  g.save();g.translate(x,y);g.scale(rx,ry);g.beginPath();g.arc(0,0,1,0,6.29);g.clip();
-  g.fillStyle='#211c1b';g.fillRect(-1,-1,2,2);g.rotate(clock);
-  for(let n=0;n<10;n++){
-   g.rotate(Math.PI/5);g.beginPath();g.moveTo(.11,.04);g.lineTo(1,-.27);g.lineTo(1,.1);g.lineTo(.18,.17);g.closePath();
-   g.fillStyle=n%2?'#776e60':'#595857';g.fill();line(.19,.03,1,-.27,paint,.045)
+ function steam(x,y,strength){
+  for(let i=0;i<6;i++){
+   const v=(phase*.44+i/6+x*.035)%1;
+   g.save();g.globalAlpha*=strength*(1-v);
+   glow(x+v*(19+3*Math.sin(phase+i)),y-v*29,4+10*v,'#503123b0');g.restore()
   }
-  circle(g,0,0,.34,'#24211c');circle(g,-.02,-.03,.23,paint);g.restore()
  }
+ // Replacements use their own frames unless they opt into a matching rig.
+ if(!asset.style.src||asset.style.effect){
  facadeLights(g,p,house,phase,lit,glow,line);
  if(p.i===2&&lit){
-  // Portals use coordinates on the tightly cropped 200-unit sprite.
-  const [x,y,span,height,slope]=[[63,133,25,34,.66],[62,127,25,37,.66],[20,116,51,22,.63],[111,78,40,37,.51]][house];
+  // Portals are normalized to the entire registered image.
+  if(house!==3)for(const [x,y] of [[77,6],[90,2]])steam(x,y,.52);
+  const [x,y,span,height,slope]=house===3?[52,92,31,55,-.42]:[66,128,25,39,.52];
   const k=amount?easeW(amount*4)*(.68+.29*easeW((amount-.72)*5)):easeW(exit*2);
   g.save();g.translate(x,y);g.transform(1,slope,0,1,0,0);
   g.beginPath();g.rect(0,0,span,height);g.clip();
@@ -1715,58 +1796,62 @@ function animateWorks(g,p,w,h){
   const clock=amount*11;
   const fx=x+span*(.52+.37*Math.sin(clock*3)),fy=y+(fx-x)*slope+height*.78;
   if(amount&&k>.38&&amount<.92&&Math.sin(clock*8.1)>-.62)spark(fx,fy,clock);
-  const crane=[[102,39,46],[16,32,33],[57,69,11],[35,108,66]][house];
-  if(house===0||house===3){
-   const [cx,cy,l]=crane,travel=l*(.44+.41*Math.cos(clock*.94)),drop=(13+10*Math.sin(clock*2))*k;
-   g.save();g.translate(cx+travel*(house?1:-1),cy+travel*(house?.48:-.62));line(0,0,0,drop,'#39271a',2);
-   line(-3,-2,4,2,'#261711',7);line(-3,-2,4,2,'#e5a541',4);
-   line(-2,drop,0,drop+4,'#32251c',3);line(0,drop+4,3,drop+1,'#32251c',2);g.restore()
-  }else if(house===2&&amount){
-   const X=67+15*Math.sin(clock*1.7),Y=77+3*Math.sin(clock);
-   line(62,63,X,Y,'#162127',6);line(62,63,X,Y,'#a1a9a8',3);glow(X,Y,9,'#caff84')
-  }else if(house===1){
-   for(let [X,Y] of [[58,83],[105,50],[94,104],[138,68]])glow(X,Y,14+5*Math.sin(t*9+X),'#ff892bab')
-  }
+  // Shift the hook along the illustrated jib. The light follows the roof vents.
+  const cave=house===3,lift=cave?22:26,travel=lift*(.44+.41*Math.cos(clock*.94)),drop=(10+7*Math.sin(clock*2))*k;
+  g.save();g.translate((cave?147:179)-travel,(cave?91:116)-travel*.5);line(0,0,0,drop,'#39271a',1.4);
+  line(-3,-1,3,1,'#261711',5);line(-3,-1,3,1,'#e5a541',2);
+  line(-2,drop,0,drop+4,'#32251c',2);line(0,drop+4,3,drop+1,'#32251c',1.5);g.restore();
+  if(!cave)for(const [X,Y] of [[63,68],[109,36],[99,88],[145,56]])glow(X,Y,14+5*Math.sin(t*9+X),['#b297ffb0','#ff8720b0','#91ff4cb0'][house])
   for(let edge of [0,1]){
    const xx=x+span*edge,yy=y+slope*span*edge-2;
    let light=exit?'#90ff92':'#ffb22e';glow(xx,yy,8+5*Math.sin(t*9),light);circle(g,xx,yy,2.1,'#ffefca')
   }
  }
  if(p.i===3){
-  if(house===0){motor(92,64,14,27,phase*2.5,'#b6a982');motor(150,92,14,27,phase*2.9,'#c2b899')}
-  if(house===1){
-   for(let [x,y] of [[57,76],[95,109]])for(let v=0;v<4;v++)line(x-10,y-12+v*6,x+11,y+v*6-2,'rgba(255,126,39,'+(.28+.22*Math.sin(phase*4+v))+')',2)
+  if(house<2){
+   // Pulse only the painted bands. Each intake has a different depth.
+   const tint=house?'#ff781c':'#809bff';
+   g.save();g.globalCompositeOperation='screen';
+   for(const [i,[x,y,dx,dy,step]] of [[7,57,29,13,13.4],[99,36,26,11,11.9],[90,100,30,14,13.2]].entries()){
+    for(let j=0;j<4;j++){
+     if(i===1&&j===3)continue;
+     const a=.5+.5*Math.sin(phase*3+j*1.9+i*2.4);
+     g.globalAlpha=.12+.58*a;line(x,y+step*j,x+dx,y+step*j+dy,tint,3.1);
+     glow(x+dx/2,y+step*j+dy/2,8,tint+'aa')
+    }
+   }
+   g.restore()
   }
-  if(house===2)drawTrap(g,phase);
+  if(asset.style.effect==='intakes')drawTrap(g,phase);
   if(house===3){
-   // Light leaking from the ground-level doorway and its copper water gauge.
-   const hot=.68+.21*Math.sin(phase*2.1);
-   g.save();g.globalCompositeOperation='screen';g.globalAlpha=hot;
-   glow(49,169,11,'#ffb855b3');line(45,176,55,178,'#ffdb7b',1.6);
-   glow(22,151,9,'#5bd6d1ae');line(22,147,22,156,'#9beae0',1.7);g.restore()
+   glow(15,160,6+Math.cos(phase*2),'#ffd6898a');glow(160,148,5,'#ffecb783')
   }
 
  }
  if(p.i===5&&(p.team||network)){
-  const [x,y,r]=[[109,37,34],[106,43,39],[91,37,28],[133,73,23]][house];
+  const [x,y,r]=[[155,69,30],[86,33,34],[135,45,28],[131,34,36]][house];
   g.save();g.translate(x,y);g.rotate(-.57);g.scale(.78,1);
   g.rotate(phase*2);g.beginPath();g.moveTo(0,0);g.arc(0,0,r,0,.64);g.closePath();g.fillStyle=col+'44';g.fill();line(0,0,r,0,col,1.8);g.restore()
  }
  if(p.i===17&&lit){
-  let [x,y]=[[46,139],[51,158],[48,153],[64,111]][house];
+  let [x,y]=[[58,152],[56,141],[56,147],[83,145]][house];
   glow(x,y,17+7*Math.cos(t*6),col+'ce');
   for(let k=0;k<3;k++)circle(g,x-7+k*7,y-14,2.2,exit||amount>(k+1)*.26?'#aff988':'#271f18')
+ }
+ if(p.i===1){
+  for(const [x,y] of [[[33,24],[66,5]],[[44,20],[67,8]],[[126,6],[145,18]],[[100,5]]][house])steam(x,y,house===1?.63:.41)
  }
  if(p.i===1&&house===2){
   const load=p.claim&&p.claim.linedUp||t-p.unloaded<1.6;
   g.save();g.globalCompositeOperation='screen';
-  glow(113,141,load?28:18,load?'#ffb538e0':'#ffa52aa4');
+  glow(118,139,load?28:18,load?'#ffb538e0':'#ffa52aa4');
   for(let i=0;i<3;i++)circle(g,107,135+i*5,2.1,load?'#fff6c3':'#ffca58');
   g.restore()
  }
  if(p.i===1&&t-p.unloaded<1.6){
-  let x=[53,121,107,126][house],y=[129,145,133,148][house];glow(x,y,27,'#ffb331b0');
+  let x=[151,47,117,90][house],y=[144,160,143,141][house];glow(x,y,27,'#ffb331b0');
   for(let j=0;j<6;j++){let k=((t-p.unloaded)*1.6+j/6)%1;circle(g,x+k*5,y+17-k*35,3*(1-k),'#ffe588')}
+ }
  }
  if(base(p)&&amount)spark(65+48*Math.sin(amount*9),95+12*Math.cos(amount*13),amount*7);
  if(p.repair)spark(100+48*Math.sin(phase*3),111+38*Math.cos(phase*3),phase);
@@ -1786,23 +1871,23 @@ function animateWorks(g,p,w,h){
 // Project each light into a painted aperture, in the same normalized sprite
 // coordinates as the doors. A narrow core and a broader falloff read at 25%.
 const facadeSites={
-  0:[[[59,82,1,6],[69,85,1,6],[78,86,1,6],[91,87,1,6],[101,87,1,6],[114,85,1,6],[121,81,1,6]],
-     [[18,87,9,5],[162,87,8,4],[89,73,14,5],[98,127,8,4]],
-     [[59,71,21,3],[84,75,28,-3],[113,105,6,4],[145,113,5,4],[88,155,11,0]],
-     [[57,42,1,6],[67,47,1,6],[78,51,1,6],[98,50,1,6],[108,45,1,6],[119,39,1,5]]],
-  1:[[[66,105,12,7],[147,117,2,14],[167,115,1,12]],
-     [[53,38,1,-14],[77,22,2,-13],[87,84,6,4]],
-     [[85,46,7,28],[102,140,22,-13],[160,100,2,22]],
-     [[143,47,0,19],[130,142,5,-2]]],
-  2:[[[23,124,16,11],[65,152,17,11]],[[32,102,13,6],[66,122,14,6],[130,138,15,-9]],[[20,113,10,6],[49,130,11,6],[82,138,9,29],[101,119,11,30],[132,104,9,25]],[[128,80,1,6],[140,85,1,6]]],
-  17:[[[58,133,1,9],[70,138,1,9],[76,140,1,9]],[[17,73,2,3],[93,114,2,3]],[[47,148,2,17],[124,133,18,-9]],[[36,60,9,6],[149,49,10,6]]]
+  0:[[[71,102,0,16],[95,105,0,16],[119,103,0,16]],
+     [[16,89,9,4],[169,89,10,-3],[78,58,15,6],[78,108,1,10]],
+     [[59,71,21,3],[82,73,26,-4],[114,105,5,5],[145,113,5,5],[87,155,14,0]],
+     [[68,45,1,4],[38,137,1,7],[77,134,1,7],[111,89,1,5]]],
+  1:[[[41,95,0,23],[54,100,0,22],[66,103,0,22],[143,127,12,-6]],
+     [[119,45,20,0],[39,127,18,10],[54,151,2,14]],
+     [[90,42,6,7],[101,138,21,-12],[175,110,2,18]],
+     [[68,81,2,8],[114,69,3,8]]],
+  2:[[[32,94,17,7],[71,113,17,8],[142,131,14,-9]],[[32,93,17,7],[70,111,17,8],[142,130,14,-9]],[[32,93,17,7],[70,111,17,8],[142,130,14,-9]],[[103,103,0,6]]],
+  17:[[[113,79,1,10],[122,76,1,10]],[[51,111,11,5]],[[54,139,1,15],[133,135,11,-6]],[[61,110,1,5]]]
 };
 const facadeCore=['#d9fdff','#ffe598','#e3ffb0','#ffe4a5'];
 function facadeLights(g,p,house,time,working,glow,line){
  const id=base(p)?0:p.i;
  const sites=facadeSites[id]?.[house];
  if(!sites)return;
- const tint=house===1?'#ff711f':house===2?'#95ff54':house===3?'#ffc06a':'#5de1ff';
+ const tint=house===1?'#ff711f':house===2?'#95ff54':house===3?'#ffc06a':'#bc92ff';
  const core=facadeCore[house];
  const live=p.team||previousPower||base(p);
  g.save();g.globalCompositeOperation='screen';
@@ -1817,27 +1902,24 @@ function facadeLights(g,p,house,time,working,glow,line){
  g.restore()
 }
 
+// Intake louvers in source coordinates. The rear two lower bands disappear
+// behind the front housing. Keep the glow off the casing and the pipework.
+const intakeBands=[
+ [[46,306,139],[38,376,155],[34,446,163],[32,515,168]],
+ [[545,184,145],[541,254,155],[537,325,84],[533,394,20]],
+ [[523,517,147],[518,572,159],[511,625,173],[506,677,183],[501,726,191]]
+];
 function drawTrap(g,phase){
- // Draw in the same source coordinates as the cutout. A single transform
- // keeps all nine light strips registered at every zoom and resolution.
- const {left,top,width,height}=trapFrame;
- g.save();g.scale(200/width,200/height);g.translate(-left,-top);
- for(const [i,[x,y,radius]] of [[111,279,39],[336,229,39],[327,369,44]].entries()){
-  const cycle=phase*2.9+i*1.12;
-  g.save();g.translate(x,y);g.transform(1,.415,0,1,0,0);
-  for(let k=0;k<3;k++){
-   const q=-24*k,r=radius-k*2,a=.5+.5*Math.cos(cycle-k*1.72);
-   g.fillStyle='#061d2d';g.fillRect(-r,q-8,r*2,16);
-   g.save();g.globalCompositeOperation='screen';g.globalAlpha*=.56+.44*a;
-   g.fillStyle='#0074bb';g.fillRect(-r,q-7,r*2,14);
-   g.fillStyle='#00e7ff';g.fillRect(1-r,q-4,r*2-2,6+2*a);
-   g.fillStyle='#b9faff';g.fillRect(3-r,q-3,r*2-6,1+2*a);
-   halo(g,0,q,40,'#05bbff78','#05bbff00');g.restore()
+ g.save();g.scale(200/1114,200/990);g.globalCompositeOperation='screen';
+ for(const [i,rows] of intakeBands.entries()){
+  for(const [k,[x,y,len]] of rows.entries()){
+   const a=.5+.5*Math.cos(phase*2.9+i*1.12-k*1.72);
+   g.save();g.translate(x,y);g.transform(1,.431,0,1,0,0);
+   g.globalAlpha*=.11+.64*a;
+   g.fillStyle='#00e7ff';g.fillRect(0,-7,len,13);
+   g.fillStyle='#d6ffff';g.fillRect(1,-3,len-2,3+4*a);
+   halo(g,len*.5,0,Math.min(65,len*.46),'#05bbff9e','#05bbff00');g.restore()
   }
-  g.globalCompositeOperation='screen';
-  halo(g,0,-24,62,'#0aa4ed58','#0aa4ed00');
-  halo(g,0,-24+18*Math.sin(cycle),31,'#60edff63','#60edff00');
-  g.restore()
  }
  g.restore()
 }
@@ -1846,17 +1928,20 @@ function drawUnit(p,ghost=false){
  if(!ghost&&(Math.abs(p.x-cam.x)>sw/(2*scale)+160||Math.abs(p.y-cam.y)>sh/(2*scale)+160))return;
 
  let g=ctx,im=sprites[skin(p.team)][p.i],s=p.size;
- const mill=p.i===3&&skin(p.team)===3;
+ const asset=p.speed?null:buildings[skin(p.team)][p.i],mill=asset?.style.effect==='sails';
  const turn=mill?windAngle(elapsed,p.x,p.y):0;
- if(mill)im=hd?catchBase:catchLow;
- let k=s/Math.max(im.width,im.height),w=im.width*k,h=im.height*k,col=p.team?colors[p.team]:'#7ced70',sel=selected.includes(p),b=p.speed?s*.52:s*.49;
+ if(asset){
+  const work=asset.clip.used.length>1&&worksState(p);
+  im=buildingPose(asset,ghost?null:elapsed,work&&(work.amount>0||work.exit>0),hd)
+ }
+ let k=s/Math.max(im.width,im.height),w=im.width*k,h=im.height*k,col=p.team?colors[p.team]:'#7ced70',sel=selected.includes(p),b=p.i===8?s*.57:p.speed?s*.52:s*.49;
  g.save();g.translate(hd?p.x:Math.round(p.x),hd?p.y:Math.round(p.y));
  if(!ghost&&sel&&foot(p)&&!overview){
   g.save();g.beginPath();g.ellipse(0,s*.32,s*.5,s*.24,0,0,Math.PI*2);g.lineWidth=2.65/Math.max(.8,scale);g.strokeStyle='#152028';g.stroke();g.lineWidth=1.4/Math.max(.8,scale);g.strokeStyle='#c6ff99';g.stroke();g.restore()
  }
  if(air(p)){g.save();g.translate(-p.x,-p.y);aircraft(g,p,false);g.restore();g.translate(0,-altitude(p));b=s*.54}
  else if(foot(p))drawPatrol(g,p);
- else if(chassis[p.i]!=null)showRig(g,p,s);
+ else if(p.i===8||chassis[p.i]!=null)showRig(g,p,s);
  else{
   if(!p.speed){
    if(sel&&!ghost){
@@ -1864,33 +1949,25 @@ function drawUnit(p,ghost=false){
     g.save();g.strokeStyle='#c1ff98';g.lineWidth=1.5/scale;
     g.strokeRect(-half,-half,span,span);g.restore()
    }
-   // Use HD master geometry even for the rounded, low-res frame.
-   const master=mill?catchBase:hdSprites[skin(p.team)][p.i];
-   const placement=fitBuilding(p.pad,master);
+   const placement=asset.box;
    w=placement.w;h=placement.h;
    g.translate(placement.x,placement.y);b=h*.5;
-   g.save();projectedShade(g,im,w,h,false);
+   g.save();projectedShade(g,im,w,h);
    if(mill)drawWindcatcher(g,w,h,turn,true);
-   g.fillStyle='#2d15144b';g.beginPath();g.ellipse(1,h*.23,w*.45,h*.21,0,0,Math.PI*2);g.fill()
   }
   else g.save();
-  g.shadowColor='#251609aa';g.shadowBlur=hd?2.6*scale*density:0;
-  g.shadowOffsetX=2*scale*density;g.shadowOffsetY=2*scale*density;
+  if(!asset){g.shadowColor='#251609aa';g.shadowBlur=hd?2.6*scale*density:0;
+   g.shadowOffsetX=2*scale*density;g.shadowOffsetY=2*scale*density}
   if(p.hit>0)g.filter='brightness(1.8)';
   g.drawImage(level(im,Math.max(w,h)*scale*density),-w/2,-h/2,w,h);
   if(mill){g.shadowColor='transparent';drawWindcatcher(g,w,h,turn)}
   g.restore()
  }
- if(!p.speed&&(!ghost||p.i===3&&skin(p.team)===2))animateWorks(g,p,w,h);
- if(hd&&!p.speed){
-  if(p.i===1&&skin(p.team)===1)halo(g,-w*.23,-h*.36,13+Math.sin(elapsed*12)*3,'#ffb32ece','#ff8d1500');
-
- }
- if(!p.speed){if(p.i===1&&skin(p.team)!==2)for(let i=0;i<5;i++){let t=(elapsed*.46+i*.2)%1,stack=[.29,-.23,0,-.35][skin(p.team)]*w;hd?halo(g,stack+t*28,-h*.37-t*56,6+t*13,'rgba(78,57,51,'+(.43*(1-t))+')','#5e423200'):circle(g,stack+t*28,-h*.37-t*56,3+t*10,'rgba(82,60,54,'+(.35*(1-t))+')')}}
+ if(asset&&!ghost)animateWorks(g,p,w,h,asset);
  if(!ghost){
  drawBadge(g,p,b);
  if(p.repair||p.upgraded){g.fillStyle='#201b1b';g.fillRect(12,-b-34,23,18);g.font='bold 16px Arial';g.fillStyle=p.repair?'#84ff91':'#ffd890';g.fillText(p.repair?'+':'II',18,-b-20)}
- if(base(p)&&skin(p.team)===2)g.translate(-w*.025,0);
+
  if(base(p)&&scale>.4){g.font='bold 15px Arial';g.textAlign='center';let name=names[p.team].toUpperCase(),w=g.measureText(name).width+21;g.fillStyle='#1b1118e8';g.fillRect(-w/2,-b-39,w,23);g.fillStyle=colors[p.team];g.fillText(name,0,-b-22);g.textAlign='start'}
  if(sel&&p.speed&&!foot(p)&&!air(p)){
   g.save();g.rotate(p.angle);g.beginPath();g.moveTo(-5,-b-2);g.lineTo(0,-b-8);g.lineTo(5,-b-2);g.closePath();
@@ -2239,7 +2316,7 @@ function fillArt(c,img){
  let scale=Math.min(c.width/img.width,c.height/img.height)*.96,g=c.getContext('2d');
  g.imageSmoothingQuality='high';g.clearRect(0,0,c.width,c.height);
  g.drawImage(img,(c.width-scale*img.width)/2,(c.height-scale*img.height)/2,img.width*scale,img.height*scale);
- if(img===hdSprites[2][3])trapInset(g,c,img,scale,0)
+
 }
 function roleLabel(n){return section===4&&roster[n]===3?'Power':section===3?'Commandos':section===2?'Sandworms':(section===1?extraRoles:roleNames)[n]}
 function plate(t,n){
@@ -2252,15 +2329,11 @@ function plate(t,n){
  let id=spriteId(t,roster[n]);
  return [hdSprites[t][id],aliases[t][id]||stats[id][0]]
 }
-function trapInset(g,c,a,k,phase){
- g.save();g.translate((c.width-a.width*k)/2,(c.height-a.height*k)/2);g.scale(a.width*k/200,a.height*k/200);drawTrap(g,phase);g.restore()
-}
 // This is a scale comparison. All four cards use exactly the same world
 // transform, including when switching between a silo and an HQ.
 function foundationCard(c,house,i,art){
  const g=c.getContext('2d'),pad=foundationFor(i,house),zoom=Math.min(c.width/222,c.height/186);
- const mill=house===3&&i===3,im=mill?catchBase:art;
- const {x,y,w,h}=fitBuilding(pad,im);
+ const im=art,{x,y,w,h}=buildings[house][i].box;
  g.clearRect(0,0,c.width,c.height);g.save();
  g.translate(c.width/2,c.height/2);g.scale(zoom,zoom);
  g.imageSmoothingQuality='high';
@@ -2274,10 +2347,8 @@ function foundationCard(c,house,i,art){
  g.stroke();
  paintFoundation(g,pad,house,zoom);
  g.save();g.translate(x,y);
- g.shadowColor='#1e151498';g.shadowOffsetX=3;g.shadowOffsetY=4;g.shadowBlur=5;
+ projectedShade(g,im,w,h);
  g.drawImage(im,-w/2,-h/2,w,h);g.shadowColor='transparent';
- if(i===3&&house===2){g.scale(w/200,h/200);g.translate(-100,-100);drawTrap(g,0)}
- if(mill)drawWindcatcher(g,w,h,0,false,zoom);
  g.restore();
  g.strokeStyle=houseColors[house];g.lineWidth=1.25;
  for(const a of [-1,1])for(const b of [-1,1]){
@@ -2564,7 +2635,7 @@ function drawWorm(g,w){
    if(left<=.001)return;
    g.save();g.translate((p.x-w.x)*(1-u)+px*u,(p.y-w.y)*(1-u)+py*u-14*Math.sin(u*Math.PI));
    g.rotate(dir*(j%2?-1:1)*u*1.72);g.scale(left,left);
-   if(foot(p))drawPatrol(g,p,20);else if(chassis[p.i]!=null)showRig(g,p,p.size);
+   if(foot(p))drawPatrol(g,p,20);else if(p.i===8||chassis[p.i]!=null)showRig(g,p,p.size);
    g.restore()
   })
  }
@@ -2735,7 +2806,7 @@ for(let i=0;i<44;i++){
 
 
 showLobby();switchToMenu();
-Promise.all([windtrap,breach,armor,patrol,eliteStrip,officerSheet,...atlases].map(img=>img.decode())).then(()=>{
+Promise.all([...sheetImages.values(),harvesterSheet,pavementSheet,breach,armor,patrol,eliteStrip,officerSheet,...atlases].map(img=>img.decode())).then(()=>{
  makeArt();artReady=true;$('#codex').disabled=false;useGrid();
  document.querySelectorAll('#factions canvas').forEach((c,t)=>fillArt(c,hdSprites[t][24]));
  $('#launch').disabled=false;$('#launch').innerHTML='Start skirmish <span>»</span>'
