@@ -242,7 +242,7 @@ options.fog=true;setup();assert(!queueSkill(operative(),sides[1].hq));assert.equ
 console.log('Four commandos, unique production, cooldowns, casts, sand, retreat, friendly fire, fog and no-worm mode passed');
 `;
 eval(code+qa+officersQA);
-eval(code+qa+`scale=1;
+eval(code+qa+part('function yardPlan(', 'const yardField=')+`scale=1;
 let strikes=new Set();
 for(let map=0;map<5;map++)for(let spawn=0;spawn<4;spawn++)for(let faction=0;faction<4;faction++){
  options={...options,map,spawn,faction,zoom:4,fog:true};setup();
@@ -269,6 +269,27 @@ for(let map=0;map<5;map++)for(let spawn=0;spawn<4;spawn++)for(let faction=0;fact
  const squad=bodies.filter(u=>u.team===ft&&u.speed&&u.i!==8);
  assert.equal(squad.length,ft?9:15);
  assert(structures.every(b=>b.pad.concrete===(b.team!==ft)));
+ const before=blocked.slice();
+ for(let t=0;t<4;t++){
+  const home=structures.filter(p=>p.team===t);
+  const slabs=yardPlan(home);
+  if(t===ft){assert.equal(slabs.size,0);continue}
+  assert(slabs.size>12&&slabs.size<160,'Invalid forecourt size '+slabs.size);
+  assert.deepEqual(slabs,yardPlan(home));
+  const ref=home.find(p=>p.i===1),fac=home.find(p=>p.i===2);
+  for(let y=ref.y-48;y<=ref.y+48;y+=TILE)for(let x=ref.x+96;x<fac.x-72;x+=TILE)
+   assert(slabs.has((y/TILE|0)*W/TILE+(x/TILE|0)),'Interior gap between factory and refinery');
+  for(const [key,{x,y,edges}] of slabs){
+   const q={x:(x+.5)*TILE,y:(y+.5)*TILE};
+   assert.equal(key,y*W/TILE+x);
+   assert(supported(q,{half:TILE/2}),'Apron escaped onto sand or cliff');
+   assert(!home.some(p=>Math.abs(p.x-q.x)<p.pad.half&&Math.abs(p.y-q.y)<p.pad.half),'Duplicated pad');
+   assert.equal(edges.length,4);
+   if(slabs.has(key+1)&&x<W/TILE-1)assert(!edges[1]&&!slabs.get(key+1).edges[0]);
+   if(slabs.has(key+W/TILE))assert(!edges[3]&&!slabs.get(key+W/TILE).edges[2])
+  }
+ }
+ assert.deepEqual(before,blocked,'Walkable ground changed after painting');
  assert(structures.filter(b=>b.team===ft).every(b=>b.hp===b.max));
  const captain=teamUnits(ft,24)[0],rangers=teamUnits(ft,22);
  assert.equal(captain.x,centerX);
@@ -290,7 +311,7 @@ for(let map=0;map<5;map++)for(let spawn=0;spawn<4;spawn++)for(let faction=0;fact
  }
 }
 assert.deepEqual([...strikes],[]);
-console.log('80 starts passed including footprints, clear lanes, rosters and camera fit');
+console.log('80 starts passed including footprints, walkable paving, Fremen exclusions, clear lanes, rosters and camera fit');
 options={...options,faction:2,map:1,spawn:0,fog:false};setup();
 const h=our(8)[0],ref=our(1)[0],gate=door(ref);
 const west=our(4)[0],unit=our(7)[0];

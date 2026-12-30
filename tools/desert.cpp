@@ -5,7 +5,7 @@
 #include <cstdint>
 using namespace std;
 constexpr int W=6144,H=4608, M=1537,N=1153,T=600;
-float deck[N][M],crag[N][M],drift[N][M],heightmap[N][M];
+float deck[N][M],crag[N][M],drift[N][M];
 unsigned char tex[2*T][2*T][3],row[W][3],surface[192][256];
 float randxy(int x,int y){
  uint32_t a=uint32_t(x)*1597334677u+uint32_t(y)*3812015801u; a=(a^(a>>16))*0x7feb352d;a=(a^(a>>15))*0x846ca68b;return float(a^(a>>16))/2147483648.f-1;
@@ -37,114 +37,148 @@ Seam seam(float x,float y,float step){
  }
  return {step*(sqrt(second)-sqrt(best))*.6f,seed,facet};
 }
-static float zbuf[H][W],albedo[H][W];
-void buildStone(){
- for(int y=0;y<H;y++)for(int x=0;x<W;x++){
-  float r=get(deck,x,y),c=get(crag,x,y);
-  float a=noise(x,y,7),b=noise(y,x,16),q=noise(x,y,4);
-  float height=sm((r+8+2*a)/16)*12,stone=0;
-  if(c>-48||abs(r)<32){
-    float dx=x+y*.22f+5*b+1.4*a,dy=y*1.39f+noise(x,y,26)*8+q;
-    Seam m=seam(dx,dy,71),s=seam(dx+410,dy,31),t=seam(dx,dy+105,8);
-    float val=c+12*m.seed+6*s.seed+a*2+q;
-    float terrace=sm((c+6)/95)*(33+noise(x,y,90)*15)+sm((val+13)/18)*11+sm((val-13)/14)*11+sm((val-51)/14)*10+sm((val-88)/10)*10;
-    float p=sm((val+18)/24);
-    float ridge=sm((m.edge-.8)/6.4),lip=sm((s.edge-.24)/2);
-    float blocks=(8+9*m.seed-7*m.facet)*ridge+p*3.7*lip;
-    float dust=sm((max(c+33,21-abs(r))+s.seed*10+q*3)/14);
-    float gravel=(2.6+2.55*t.seed)*sm(t.edge/1.75)*dust;
-    float ledge=sm((17-abs(r)+s.seed*9+a*3)/9);
-    float h=max(0.f,terrace+p*(blocks-8+1.3f*b+.96f*a+q*.32f));
-    height+=h+gravel*.39f+ledge*lip*(4.f+s.seed*3);
-    stone=clamp(p*(.93f+.12f*m.seed-.08f*m.facet)+.68f*ledge+.16f*gravel,0.f,1.3f);
-    if(p>.4)stone*=.72+.28*ridge;
-  }
-  zbuf[y][x]=height;albedo[y][x]=stone;
+
+// Build the relief from the shipped navigation data. The renderer never
+// writes the grid. Each sample in it is at the centre of a 24-unit square.
+constexpr int X=W/24,Y=H/24;
+float field[4][Y][X];
+void contours(int type,float out[N][M]){
+ for(int j=0;j<Y;j++)for(int i=0;i<X;i++){
+  bool inside=surface[j][i]==type;
+  float d=12;
+  for(int b=max(0,j-12);b<=min(Y-1,j+12);b++)for(int a=max(0,i-12);a<=min(X-1,i+12);a++)
+   if((surface[b][a]==type)!=inside)d=min(d,hypotf(a-i,b-j));
+  field[type][j][i]=(inside?1:-1)*(d-.5f)*24;
+ }
+ auto at=[&](int u,int v){return field[type][clamp(v,0,Y-1)][clamp(u,0,X-1)];};
+ for(int j=0;j<N;j++)for(int i=0;i<M;i++){
+  float x=i*4,y=j*4;
+  float u=i/6.f-.5f,v=j/6.f-.5f;
+  int a=floor(u),b=floor(v);
+  u-=a;v-=b;
+  auto value=[&](int a,int b){return mix(mix(at(a,b),at(a+1,b),u),mix(at(a,b+1),at(a+1,b+1),u),v);};
+  float z=value(a,b)*.64f+.09f*(value(a-1,b)+value(a+1,b)+value(a,b-1)+value(a,b+1));
+  out[j][i]=z+noise(x,y,24)*6+noise(y+235,x,13)*3;
  }
 }
-float z(int x,int y){return zbuf[clamp(y,0,H-1)][clamp(x,0,W-1)];}
-int main(int argc,char**argv){
- int m=atoi(argv[1]);
- fread(tex,1,sizeof(tex),fopen("source.bin","rb"));
- for(int j=0;j<N;j++)for(int i=0;i<M;i++){
-  float x=i*4,y=j*4,u=min(x,W-x),v=min(y,H-y),a=u+noise(x,y,127)*44+noise(x,y,45)*12,b=v+noise(y,x,123)*42+noise(y,x,51)*12;
-  float f=noise(x,y,31)*10+noise(y,x,14)*6+noise(x,y,8)*3;
-  auto oval=[&](float cx,float cy,float rx,float ry,float angle=0.f){
-   float c=cos(angle),s=sin(angle),m=(a-cx)*c+(b-cy)*s,n=(b-cy)*c-(a-cx)*s;
-   return (1.f-sqrt(m*m/(rx*rx)+n*n/(ry*ry)))*min(rx,ry)+f;
-  };
-
-  float r=max({oval(285,302,538,422),oval(520,320,247,290),oval(252,490,278,255)});
-  float c=-1200,dunes=0;
-  float U=3072-a,V=2304-b;
-  if(m==1){
-   // Bisected valley. Two forks through the escarpment, two routes around it.
-   c=max({oval(2700,620,144,860,.13),oval(2930,1990,109,495,-.34),oval(1910,1430,503,114,-.42),oval(470,1670,596,144,.07),oval(1355,466,104,338,.27),oval(2110,2320,278,84,.42)});
-   if(u>2280)c=min(c,min(fabsf(b-1415)-173+f,V-140+f));
-   r=max({r,oval(1515,1060,329,228,-.12),oval(3040,545,138,377),oval(1660,2080,179,322,.17),oval(707,2270,345,180,.1)});
+static float Z[H][W],Albedo[H][W],Bed[H][W];
+inline float z(int x,int y){return Z[clamp(y,0,H-1)][clamp(x,0,W-1)];}
+// A stepped sandstone table, broken into blocks and interspersed with
+// ramps of wind-deposited sand. Only the high ridges are impassable.
+void sculpt(){
+ for(int y=0;y<H;y++)for(int x=0;x<W;x++){
+  float r=get(deck,x,y),c=get(crag,x,y),depth=0,bed=0,stone=0;
+  float large=noise(x+630,y,91);
+  float crest=sm((large+.35f+noise(y,x,42)*.52f)*1.58f);
+  if(c>-69||abs(r)<75){
+   float a=noise(x,y,7),b=noise(y,x,17),q=noise(x,y,3);
+   float u=x+y*.25f+4*b+1.4f*a,v=1.3f*y+.08f*x+4*noise(x,y,23)+.8f*q;
+   Seam big=seam(u,v,73),small=seam(u+261,v,23),pebble=seam(u,v+480,7.5f);
+   float fault=sm(big.edge/3.1f),joint=sm(small.edge/1.9f);
+   float step=c+big.seed*12+small.seed*5+a*1.5f;
+   float toe=sm((step+10)/16);
+   float peak=sm((c-2)/91);
+   float cliff=toe*(23+12*big.seed-8*big.facet+crest*5+peak*(32+large*11));
+   cliff+=sm((step-16)/8)*10+sm((step-57)/13)*9;
+   float cut=abs(r-4+big.seed*5)+small.seed*7+a*2.5f;
+   float lip=sm((14+crest*15-cut)/13)*sm((crest+.35f*big.seed+.15f*small.seed)*1.6f);
+   float ledge=lip*(6+big.seed*5+crest*14-6*big.facet);
+   float mass=max(lip,toe);
+   float bits=sm((max(c+47,43-abs(r))+b*10)/22);
+   float gravel=bits*sm((pebble.seed-.39f)*3)*sm(pebble.edge/1.3f)*(2+pebble.seed+pebble.facet);
+   float rubble=bits*sm((small.seed+.47f*large-.64f)*4)*joint*(6+small.seed*4-4*small.facet);
+   float face=mass*(small.seed*4-small.facet*3-8*(1-fault)-4*(1-joint)+a*1.3f+q*.5f);
+   depth=max(0.f,max(max(cliff,ledge)+face,rubble)+gravel*(.93f-.8f*mass));
+   stone=sat(max(mass,sat((rubble+gravel)/1.85f)));
+   bed=stone*(.17f*big.seed+.09f*small.seed+.033f*a-.06f*big.facet-.095f*(1-fault));
   }
-  if(m==2){
-   // A sea of dunes, staggered low mesas and little cover for the center.
-   c=max({oval(1511,780,221,85,-.52),oval(422,1890,245,130,-.2),oval(1920,2215,336,92,.8),oval(2640,1190,232,91,-.95),oval(1827,69,141,230),oval(3072,283,190,67)});
-   r=max({r,oval(1780,491,313,155,-.41),oval(780,1550,358,225,-.4),oval(2350,1550,164,300,.5),oval(3060,2220,420,289,.1)});
-   dunes=.184;
-  }
-  if(m==3){
-   // Deliberately leave a back door behind each arm of this windmill.
-   if((x<3072)!=(y<2304))a=6144-a;
-   auto blade=[&](float k,float l,float w,float h,float t){
-     float X=x-3072+noise(x,y,120)*35,Y=(y-2304)*1.3333f+noise(y,x,125)*47;
-     float value=-5000;
-     for(int v0=0;v0<4;v0++){
-      float A=X-k,B=Y-l,S=cos(t)*A+sin(t)*B,T=cos(t)*B-sin(t)*A;
-      value=max(value,float((1.f-sqrt(S*S/(w*w)+T*T/(h*h)))*min(w,h)+f));swap(X,Y);X=-X;
-     }
-     return value;
-   };
-   c=max({blade(-700,-1160,1005,147,-.38),blade(-1830,-1710,178,703,-.35),blade(-2430,-110,293,128,-.8),blade(-1450,-2840,387,132,.42),blade(-75,40,292,169,.28)});
-   r=max({r,blade(-920,-1850,409,201,-.32),blade(460,385,280,202,-.4),blade(-2510,729,327,192,.12)});
-  }
-  if(m==4){
-   // Four gates and an isolated central citadel.
-   float ring=155-fabs(float(sqrt(U*U+1.61*V*V))-1330)+f;
-   c=max({min(ring,min(U-200,V-172)),oval(835,1550,387,115,.5),oval(1710,609,146,548,-.32),oval(2880,2180,128,86,.21),oval(390,2030,130,220)});
-   r=max({r,oval(3010,2290,645,512),oval(2060,820,240,204),oval(2910,350,372,179),oval(1260,2100,271,282,.12),oval(308,1330,240,105)});
-   dunes=-.07;
-  }
-  float d=sm((noise(x,y,452)+.19f+dunes)*1.7f)*sm((noise(x,y,200)+.68f)*2.0f)*sm((-max(c,r)-16)/110);
-  deck[j][i]=r;crag[j][i]=c;drift[j][i]=d;
-  heightmap[j][i]=sm((r+16)/40)*19+sm((c+10)/70)*(77+noise(x,y,90)*20+noise(y,x,26)*15+f)+d*noise(x,y,95)*5+noise(y,x,82)*3;
-  if((i%6==3)&&(j%6==3))surface[j/6][i/6]=c>-8?2:r>8?1:d>.63?3:0;
+  Z[y][x]=depth*sm((H-1-y)/90.f);
+  Albedo[y][x]=stone;Bed[y][x]=bed;
  }
- fwrite(surface,1,sizeof(surface),fopen("grid.bin","wb"));
- buildStone();
- FILE *fp=fopen("world.bin","wb");
- for(int y=0;y<H;y++){
-  for(int x=0;x<W;x++){
-   float h=z(x,y),r=get(deck,x,y),c=get(crag,x,y),d=get(drift,x,y),n=noise(x,y,43),j=noise(y,x,128),t=randxy(x,y);
-   float shade=0;
-   for(int k:{2,4,8,12,18,26,35,45,58,74,96})shade=max(shade,sat((z(x-int(.67*k),y-int(.82*k))-h-.59f*k)/(3.f+.08f*k)));
-   float dx=(z(x+1,y)-z(x-1,y))*.28f+(z(x+3,y)-z(x-3,y))*.063f;
-   float dy=(z(x,y+1)-z(x,y-1))*.28f+(z(x,y+3)-z(x,y-3))*.063f;
-   float lum=(.66f+.46f*dx+.58f*dy)/sqrt(1+dx*dx+dy*dy);
-   float l=(.482+.793*max(0.f,lum))*(1-.37f*shade)*(1+.025f*j+.038f*noise(x,y,384));
-   float grit=t*4.4f+n*2,edge=albedo[y][x];
-   Patch sandTex(x*1.05+y*.18+j*9,y*1.06-x*.19+n*2,0,0);
-   Patch dune(x*.64+y*.09+j*15,y*.61-x*.11+noise(x,y,170)*10,T,0);
-   Patch ground(x*1.37+y*.22+j*4,y*1.33-x*.23+n*2,0,T);
-   Patch rock(x*2.4+y*.086+j*5,y*2.7+x*.08+n*2,T,T);
-   for(int k=0;k<3;k++){
-    float sand=mix(sandTex.at(k)*.66f+(k==2?69:k==1?71:82),dune.at(k)*.87f+(k==0?26:33),d*.88);
-    float pad=ground.at(k)*.64f+(k==0?42:k==1?30:25);
-    float col=mix(sand,pad,sm((r+4+t*3)/9));
-    float rockHue=(rock.at(k)*.23f+ground.at(k)*.38f+(k==0?67:k==1?42:31))*(.87+.17*edge);
-    col=mix(col,rockHue,sat(edge));
-    float palette[5][3]={{1,1,1},{1,.892,.825},{1.026,1.027,.98},{.91,.94,1.12},{1.04,.945,.84}};
-    float v=col*l+grit;
-    row[x][k]=clamp(v*palette[m][k]+(m==3?7.f:0.f),0.f,255.f);
+}
+float sun(int x,int y,float h){
+ float shadow=0;
+ for(int k:{2,4,7,11,16,22,31,42,56,75,95,119})
+  shadow=max(shadow,sat((z(x-k,y-int(.46f*k))-h-.74f*k)/(3+.11f*k)));
+ return 1-shadow*.35f;
+}
+struct RGB {float v[3];};
+static RGB image[H][W];
+constexpr float kPitch=.69f;
+int main(int argc,char**argv){
+ if(argc!=2)return 1;
+ int map=atoi(argv[1]);
+ auto read=[](const char* path,void* buf,size_t size){
+  FILE* f=fopen(path,"rb");
+  if(!f||fread(buf,1,size,f)!=size)exit(2);
+  fclose(f);
+ };
+ read("grid.bin",surface,sizeof surface);read("source.bin",tex,sizeof tex);
+ contours(1,deck);contours(2,crag);contours(3,drift);
+ sculpt();
+ const float sandBase[]={233,183,120},soilBase[]={185,112,72},stoneBase[]={199,123,81};
+ const float palette[][3]={{1.02,1.015,1.015},{1,1,1},{1.026,1.055,1.04},{.91,.944,1.13},{1.015,.95,.89}};
+ // Scan from back to front, projecting each vertical column into screen
+ // space. Interpolate steep faces rather than stretching the top texture.
+ for(int x=0;x<W;x++){
+  int last=-1;float prev=0;RGB prevRGB{};
+  for(int y=0;y<H;y++){
+   float r=get(deck,x,y),c=get(crag,x,y),d=sm((get(drift,x,y)+81)/180);
+   float h=z(x,y),stone=Albedo[y][x],bed=Bed[y][x],fine=randxy(x,y);
+   float a=noise(x,y,11),b=noise(x,y,51),j=noise(y,x,127),v=noise(y+32,x,4);
+   float D=x+.37f*y+41*j+9*b;
+   float e=noise(D,1.55f*y,95),wide=noise(x,y,321);
+   float tongue=noise(.37f*x,.5f*x+y,39)+noise(.45f*x,.5f*x+y,15)*.41f;
+   float shore=sm((r+65+25*tongue)/110);
+   float cover=sm(.64f+(r+27*tongue+13*b+7*a+5*v+3*fine)/65);
+   float sand=1-cover*(1-.44f*sm((tongue+.48f*j+.28f*a+.19f*v-.5f)*1.85f));
+   float dunes=d*sm((-max(r,c)-12)/90);
+   float line=.71f*(x+.55f*y+5*b+19*j+8*e+.32f*a)+1.5f*noise(x,y,24);
+   float waves=(sin(line)+.34f*sin(2*line+.5f))*sm((noise(y,x+260,83)+.18f)*1.6f)*8.2f;
+   float grain=fine*(4+5*shore)+3*v+1.8f*a;
+   Patch beach(x+.23f*y+12*j,y-.23f*x+11*b,0,0);
+   Patch sea(.79f*x+.07f*y+j*16,.75f*y-.1f*x+14*e,T,0);
+   Patch earth(x*1.13f+.17f*y+j*5,1.12f*y-.16f*x+b*4,0,T);
+   Patch rock(1.62f*x+.3f*y+j*5,1.62f*y-.28f*x+b*4,T,T);
+   float shade=(c>-145||abs(r)<148)?sun(x,y,h):1;
+   float slopeX=(z(x+1,y)-z(x-1,y))*.32f+(z(x+3,y)-z(x-3,y))*.06f;
+   float slopeY=(z(x,y+1)-z(x,y-1))*.32f+(z(x,y+3)-z(x,y-3))*.06f;
+   float diffuse=(.71f+.58f*slopeX+.39f*slopeY)/sqrt(1+slopeX*slopeX+slopeY*slopeY);
+   float occlusion=0;
+   if(stone>0){
+    for(int k:{3,9,23})occlusion+=sat(((z(x+k,y)+z(x-k,y)+z(x,y+k)+z(x,y-k))*.25f-h)/k);
    }
+   float light=(.55f+.64f*max(0.f,diffuse))*(1-.118f*occlusion);
+   RGB base,cap;
+   for(int i=0;i<3;i++){
+    float cc=beach.at(i)-(i==0?239:i==1?164:100);
+    float face=sea.at(i)-(i==0?218:i==1?140:72);
+    float tan=sandBase[i]+mix(cc*.88f,face*.98f,dunes)+waves*(.85f-.39f*dunes)+wide*5+b*2+j*4;
+    float floor=soilBase[i]+(earth.at(i)-(i==0?173:i==1?96:51))*.74f+5*wide+7*e+4*j;
+    float stoneColor=stoneBase[i]+(rock.at(i)-(i==0?188:i==1?144:102))*.60f;
+    base.v[i]=(mix(floor,tan,sand)+grain)*shade;
+    cap.v[i]=mix(base.v[i],(stoneColor*(1+bed)+grain)*light*shade,stone);
+   }
+   int top=max(0,y-int(h*kPitch+.5f));
+   for(int k=last+1;k<top;k++){
+    float t=float(k-last)/(top-last);
+    float alt=mix(prev,h,t);
+    float stratum=(alt+.13f*x+b*4)*.75f;
+    float layer=sin(stratum)*.039f-.095f*sm((cos(stratum*.51f)-.77f)*5);
+    float face=.78f+.075f*a+.064f*v+layer+.075f*randxy(x,k)+bed;
+    for(int i=0;i<3;i++)
+      image[k][x].v[i]=mix(mix(prevRGB.v[i],cap.v[i],t),
+       (stoneBase[i]-(i?15:0))*face*(.79f+.21f*shade)*(.78f+.22f*sat(alt/15)),sm((top-last-1)/6.f));
+   }
+   image[top][x]=cap;
+   last=top;prev=h;prevRGB=cap;
   }
-  fwrite(row,1,sizeof(row),fp);
+
+ }
+ FILE *fp=fopen("world.bin","wb");if(!fp)return 3;
+ for(int y=0;y<H;y++){
+  for(int x=0;x<W;x++)for(int i=0;i<3;i++)row[x][i]=clamp(image[y][x].v[i]*palette[map][i]+(map==3?5:0),0.f,255.f);
+  fwrite(row,1,sizeof row,fp);
  }
  fclose(fp);
 }

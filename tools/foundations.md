@@ -21,9 +21,15 @@ The source of truth is `BUILDING_SPECS` in [game.js](../dist/game.js). Each role
 
 ## Surface and light
 
-`SunriftArt.paving` in [visuals.js](../dist/visuals.js) registers the supplied concrete sheet. A 1 × 1, 2 × 2 or 3 × 3 square uses one crop of the corresponding size. The dark row belongs to Harkonnen. Source coordinates are relative to the sheet’s original 2048 × 1152 resolution. Change the rectangles if the tile layout changes. The cracked tiles and rock sample are reserved for future use.
+`SunriftArt.paving` in [visuals.js](../dist/visuals.js) registers the supplied concrete sheet. A 1 × 1, 2 × 2 or 3 × 3 square uses one crop of the corresponding size. The dark row belongs to Harkonnen. Source coordinates are relative to the sheet’s original 2048 × 1152 resolution. Change the rectangles if the tile layout changes. The cracked tile is registered separately for eroded courtyard edges.
 
 `padMaterial` combines the source with warm aggregate, faint joints and worn edges. Its alpha lets the actual terrain show through. The renderer caches the result by faction, size and a variant chosen from grid coordinates. Zooming and placing a preview keep the same pattern. Fremen skip this pass entirely. The cast shadow projects the visible shape across the ground and a second, softer shadow darkens the foot. Both follow the registered pose.
+
+## Terrain and courtyards
+
+Run `node tools/terrain.cjs` with Node, sharp and a C++17 compiler to bake the five maps. Pass one map index (0 through 4) to rebuild only that battlefield. The navigation grids in `dist/maps.js` are the input, and the script writes only WebP surfaces and their previews. The four materials in `tools/strata.webp` supply sand, dune, rock and aggregate detail. Relief and sunlight are calculated at 6144 × 4608. Change the terrain revision in `dist/game.js` and script revision in `dist/index.html` on release.
+
+`yardPlan` connects nearby pads, leaves the gates walkable and fills clear rock around facing buildings. The extra pavement has no effect on collision or buildability. Each team uses only its visible structures. A Fremen group produces zero slabs. The ground canvas caches worn edges, cracks and bay traffic marks beneath live vehicle tracks and all unit shadows. Rebuild the offline edition with `node tools/export.cjs ../Sunrift-Skirmish.html`.
 
 ## Adding or replacing art
 

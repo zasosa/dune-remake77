@@ -11,7 +11,8 @@ let html=fs.readFileSync('dist/index.html','utf8').replace(/<script src="([\w-]+
  scripts.push(f);
  return '<script>'+code+'\n</script>'
 });
-html=html.replace(/'((?:maps\/|art\/|fx\/)?[\w-]+\.(?:webp|png|wav|ttf))'/g,(_,file,ext)=>{
+html=html.replace(/'((?:maps\/|art\/|fx\/)?[\w-]+\.(webp|png|wav|ttf))'/g,(_,file,ext)=>{
+ if(!mime[ext])throw Error('Unknown asset type for '+file);
  assets.add(file);
  return "'data:"+mime[ext]+";base64,"+fs.readFileSync('dist/'+file).toString('base64')+"'"
 });

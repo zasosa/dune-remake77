@@ -155,7 +155,7 @@ const grain=groundGrain();
 const pads=new Map();
 function padMaterial(data,n,tile,house,variant){
  const rand=seeded(737+variant*3051+n*1357),side=n*tile;
- const palettes=[[232,198,155],[208,175,142],[224,196,158]];
+ const palettes=[[192,171,146],[184,158,135],[189,172,149]];
  const [r,g,b]=palettes[house];
  const field=Float32Array.from({length:128*128},()=>rand()-.5);
  function noise(x,y,p){
@@ -179,13 +179,13 @@ function padMaterial(data,n,tile,house,variant){
   const lip=clamp(1-Math.abs(Math.min(col,row)*k-.76)/.58,0,1);
   const dust=clamp(.54*cloud+.37*sand+.14*grain+.12,0,.62);
   const light=tones[Math.floor(y/tile)*n+Math.floor(x/tile)]+cloud*20+grit*19+grain*18+
-   (lip*37-seam*120)*(1-dust)+(grain>.76?25:0);
+   (lip*33-seam*103)*(1-dust)+(grain>.76?25:0);
   // Retain the supplied stone aggregate and the fine fittings on each slab.
   const coat=.42;
   data[d]=(1-coat)*r+coat*data[d]+light-8*dust;d++;
   data[d]=(1-coat)*g+coat*data[d]+light-20*dust;d++;
   data[d]=(1-coat)*b+coat*data[d]+light-32*dust;d++;
-  data[d++]=255*clamp((.64+grit*.14+grain*.075-dust*.38+seam*.25+lip*.12)*(.37+.63*wear),.04,.93)
+  data[d++]=255*clamp((.85+grit*.14+grain*.075-dust*.42+seam*.25+lip*.12)*(.37+.63*wear),.04,.93)
  }
 }
 function pavement(n,house,variant){
@@ -233,12 +233,162 @@ function hdOre(o){
  }
  return can
 }
+// A yard fills the walkable spaces between nearby occupied slabs. These
+// tiles are scenery only. No new navigation cells or construction rights.
+function yardPlan(buildings){
+ const core=new Set(),points=new Map(),result=new Map(),stride=W/TILE;
+ const rear=Math.min(...buildings.map(p=>(p.y-p.pad.half)/TILE));
+ for(const p of buildings){
+  if(!p.pad.concrete)continue;
+  const {n,half}=p.pad,x0=(p.x-half)/TILE,y0=(p.y-half)/TILE;
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++)core.add(x0+i+(y0+j)*stride);
+  for(let y=y0-3;y<y0+n+3;y++)for(let x=x0-3;x<x0+n+3;x++){
+   if(x<0||x>=stride||y<rear||y>=H/TILE)continue;
+   const dx=Math.max(x0-x,x-x0-n+1,0),dy=Math.max(y0-y,y-y0-n+1,0);
+   const d=Math.hypot(dx,dy);
+   if(!d||d>3.65)continue;
+   const key=y*stride+x;
+   let v=points.get(key);
+   if(!v){v={x,y,sum:0,count:0,apron:false,minX:Infinity,maxX:-Infinity,minY:Infinity,maxY:-Infinity};points.set(key,v)}
+   v.minX=Math.min(v.minX,x0);v.maxX=Math.max(v.maxX,x0+n-1);
+   v.minY=Math.min(v.minY,y0);v.maxY=Math.max(v.maxY,y0+n-1);
+   v.sum+=Math.max(0,1.25-.295*d);v.count++;
+   if(p.pad.exit&&dy===1&&y>y0&&dx===0)v.apron=true
+  }
+ }
+ for(const [key,v] of points){
+  const {x,y}=v;
+  // Fill spans between parallel building faces, even when the only
+  // neighbours are four slabs apart and there is a bay on one side.
+  const bridge=(x>0&&x+1<stride&&[1,2,3,4].some(i=>x>=i&&core.has(key-i))&&
+   [1,2,3,4].some(i=>x+i<stride&&core.has(key+i)));
+  const enclosed=x>=v.minX&&x<=v.maxX&&y>=v.minY&&y<=v.maxY;
+  if(core.has(key)||(!bridge&&!v.apron&&(v.count<2||v.sum<(enclosed?.58:1.64))))continue;
+  if(!supported({x:(v.x+.5)*TILE,y:(v.y+.5)*TILE},{half:TILE/2}))continue;
+  result.set(key,v)
+ }
+ for(const [key,v] of result){
+  const open=(x,y)=>x<0||x>=stride||!result.has(y*stride+x)&&!core.has(y*stride+x);
+  const {x,y}=v;
+  v.edges=[open(x-1,y),open(x+1,y),open(x,y-1),open(x,y+1)]
+ }
+ return result
+}
+// Wind streaks span slab joints. Keep the field fixed to world coordinates
+// as pads are added, removed, or rediscovered under the fog.
+const yardField=Float32Array.from({length:65536},seeded(5315));
+function yardNoise(x,y,w){
+ const u=x/w,v=y/w,i=Math.floor(u),j=Math.floor(v);
+ let a=u-i,b=v-j;
+ a*=a*(3-2*a);b*=b*(3-2*b);
+ const f=yardField,k=(j&255)<<8,m=((j+1)&255)<<8,l=i&255,r=(i+1)&255;
+ return (f[k+l]*(1-a)+f[k+r]*a)*(1-b)+(f[m+l]*(1-a)+f[m+r]*a)*b-.5
+}
+function apronTile(v,house){
+ const {x,y,edges:[left,right,up,down]}=v;
+ const N=TILE*2,c=canvas(N,N),g=c.getContext('2d');
+ const rand=seeded((x*350911^y*652517)>>>0),worn=(left||right||up||down);
+ const damaged=rand()<(worn?.46:.085);
+ const ref=SunriftArt.paving,[sx,sy,size]=damaged?ref.cracked:ref.rect[1];
+ const k=pavementSheet.naturalWidth/ref.width,h=pavementSheet.naturalHeight/ref.height;
+ g.drawImage(pavementSheet,sx*k,(sy+(house===1?ref.darkRow:0))*h,size*k,size*h,0,0,N,N);
+ const im=g.getImageData(0,0,N,N),data=im.data;
+ padMaterial(data,1,N,house,(x*13+y*7)%23);
+ const tone=rand()*11-5.5,wind=rand()*11;
+ for(let j=0,d=0;j<N;j++)for(let i=0;i<N;i++,d+=4){
+  const u=i*.5,v=j*.5,px=x*TILE+u,py=y*TILE+v;
+  const dist=Math.min(left?u:48,right?47.5-u:48,up?v:48,down?47.5-v:48);
+  const cloud=yardNoise(px,py,34),fine=yardNoise(px,py,4),speck=rand()-.5;
+  const wave=yardNoise(px*.39,py+px*.47+cloud*9,12);
+  const cut=dist+23*cloud+10*fine+5*speck-4-(damaged?wind*.9:0);
+  const windrow=yardNoise(px*.32,py+.46*px+cloud*7,27);
+  const dust=clamp(.075+cloud*.56+wave*.98+windrow*.92+.18*fine+.10*speck+
+   1.05*clamp((29-cut)/26,0,1),0,1);
+  const opacity=clamp((cut+2.5)/4,0,1);
+  const seam=Math.min(u,v,47.5-u,47.5-v);
+  const tint=tone+12*cloud+6*speck+clamp(1-seam/1.05,0,1)*43*(1-dust);
+  data[d]+=(240-data[d])*dust+tint;
+  data[d+1]+=(185-data[d+1])*dust+tint;
+  data[d+2]+=(117-data[d+2])*dust+tint;
+  data[d+3]=Math.min(231,Math.max(172,data[d+3]+28))*(1-.31*dust)*opacity
+ }
+ g.putImageData(im,0,0);return c
+}
+// Draw in small, contiguous atlas chunks, avoiding dark cracks between
+// adjacent tiles under fractional camera zoom. Only visible teams contribute.
+const yardCache=new Map();
+function drawYards(g,visibleBuildings){
+ const width=8*TILE;
+ for(let t=0;t<4;t++){
+  const group=visibleBuildings.filter(p=>p.team===t&&p.pad.concrete);
+  if(!group.length){yardCache.delete(t);continue}
+  const house=skin(t),key=group.map(p=>[p.x,p.y,p.i].join(':')).join(',');
+  let yard=yardCache.get(t);
+  if(!yard||yard.key!==key||yard.house!==house||yard.map!==options.map){
+   const chunks=new Map(),tiles=new Map();
+   for(const [pos,v] of yardPlan(group)){
+    const x=Math.floor(v.x/8)*width,y=Math.floor(v.y/8)*width,id=y*W+x;
+    if(!chunks.has(id))chunks.set(id,{x,y,c:canvas(width*2,width*2)});
+    const chunk=chunks.get(id),mask=v.edges.join('');
+    const old=yard?.house===house&&yard.tiles.get(pos);
+    const c=old&&old.mask===mask?old.c:apronTile(v,house);
+    tiles.set(pos,{c,mask});
+    chunk.c.getContext('2d').drawImage(c,(v.x*TILE-x)*2,(v.y*TILE-y)*2)
+   }
+   yard={key,house,map:options.map,chunks,tiles};yardCache.set(t,yard)
+  }
+  for(const {x,y,c} of yard.chunks.values())g.drawImage(c,x,y,width,width)
+ }
+ // Concrete and traffic wear lie beneath all sprites and moving shadows.
+ for(const p of visibleBuildings){
+  if(!p.pad.concrete)continue;
+  g.save();g.translate(p.x,p.y);
+  paintFoundation(g,p.pad,skin(p.team),scale*density,(p.x-p.pad.half)/TILE,(p.y-p.pad.half)/TILE);
+  g.restore()
+ }
+ for(const p of visibleBuildings)if((p.i===1||p.i===2)&&Math.abs(p.x-cam.x)<sw/(2*scale)+385&&Math.abs(p.y-cam.y)<sh/(2*scale)+268)trafficWear(g,p)
+}
+function trafficWear(g,p){
+ const {lip,slope}=door(p),miner=p.i===1;
+ const rand=seeded(p.x*761+p.y*193),hand=slope<0?-1:1;
+ const reach=miner?276:192;
+ // Old shoe marks curve out from the actual bay, fading into open ground.
+ const lateral=miner?(p.x<W/2?1:-1)*1.18:-.82;
+ const track=u=>{
+  const t=u*u*(1.46-.46*u);
+  return {x:lip.x+reach*(slope*u*(1-u)*(1-u)+lateral*t),
+   y:lip.y+(miner?176:108)*Math.sin(1.8*u)+hand*11*u*u}
+ };
+ const spread=miner?15:11;
+ let gap=0;
+ g.save();g.lineCap='round';
+ for(let j=1;j<=240;j++){
+  const a=track((j-1)/240),b=track(j/240),length=dist(a,b);
+  if(cliff(b)||structures.some(other=>other!==p&&seenByUs(other)&&touchesPad(b,other,spread)))break;
+  gap+=length;
+  const stamp=gap>=3.2;if(stamp)gap-=3.2;
+  g.save();g.translate(a.x,a.y);g.rotate(Math.atan2(b.y-a.y,b.x-a.x));
+  g.globalAlpha=clamp(1-j/240,0,1)**.58*(.6+rand()*.4);
+  for(const sign of [-1,1]){
+   const y=sign*spread;
+   g.fillStyle='#61331425';g.fillRect(-.25,y-3.5,length+.38,7);
+   g.fillStyle='#fee2a628';g.fillRect(-.25,y+3.4,length+.38,1.1);
+   if(stamp){
+    g.fillStyle='#4c250e49';g.fillRect(-.4,y-3.2,1,6.4)
+   }
+  }
+  g.restore()
+ }
+ g.restore()
+}
 function drawSurface(){
- const key=[hd,cam.x,cam.y,scale,sw,sh].join('|');if(sceneKey===key)return;
+ const known=bodies.filter(p=>!p.speed&&seenByUs(p)&&alive(p));
+ const key=[hd,cam.x,cam.y,scale,sw,sh,mapRevision,...known.map(p=>p.x*H+p.y)].join('|');if(sceneKey===key)return;
  let g=ground;g.save();g.fillStyle="#191419";g.fillRect(0,0,sw,sh);g.translate(sw/2-cam.x*scale,sh/2-cam.y*scale);g.scale(scale,scale);
  g.imageSmoothingQuality='high';g.drawImage(hd?hdMap:land,0,0,W,H);
  if(hd){g.save();g.scale(1/3,1/3);g.fillStyle=g.createPattern(grain,'repeat');g.fillRect(0,0,W*3,H*3);g.restore()}
  for(let o of ore){let w=o.r*2+40;if(Math.abs(o.x-cam.x)>sw/(2*scale)+w/2||Math.abs(o.y-cam.y)>sh/(2*scale)+w/2)continue;if(hd&&!o.fine)o.fine=hdOre(o);g.drawImage(hd?o.fine:o.rocks,o.x-w/2,o.y-w/2,w,w)}
+ drawYards(g,known);
  g.restore();sceneKey=key
 }
 function halo(g,x,y,r,center,edge){
@@ -1267,7 +1417,12 @@ function move(p,q,dt,stop=5){
  p.x=x;p.y=y;p.walk=elapsed;p.trail-=dt;
  if(!foot(p)&&!air(p)&&p.trail<0){
   p.trail=.115;
-  if(terrain!==1||p.i===8){tracks.push({x,y,a:p.angle,w:p.i===8?p.size*.23:p.r*.88,t:elapsed,heavy:p.i===8,onRock:terrain===1});if(tracks.length>1900)tracks.splice(0,200)}
+  const heavy=p.i===8||p.i===6||p.i===19;
+  const len=p.mark?Math.hypot(x-p.mark.x,y-p.mark.y):0;
+  const span=len>0&&len<24?len:6;
+  tracks.push({x:x-vx*span*.5,y:y-vy*span*.5,a:p.angle,w:p.i===8?p.size*.23:p.r*.72,t:elapsed,heavy,onRock:terrain===1,span});
+  p.mark={x,y};
+  if(tracks.length>2800)tracks.splice(0,220)
   effect('dust',x-vx*p.r,y-vy*p.r,.72,terrain===1?6:16)
  }
  return false
@@ -1575,18 +1730,18 @@ function showRig(g,p,s){
 }
 function layTracks(g){
  for(let a of tracks){if(!visible(a))continue;
-  let age=elapsed-a.t;if(age>16||Math.abs(a.x-cam.x)*scale>sw*.52||Math.abs(a.y-cam.y)*scale>sh*.52)continue;
-  g.save();g.translate(a.x,a.y);g.rotate(a.a);g.globalAlpha=(1-age/16)*(a.onRock?.14:.31);
+  let age=elapsed-a.t;if(age>32||Math.abs(a.x-cam.x)*scale>sw*.52||Math.abs(a.y-cam.y)*scale>sh*.52)continue;
+  g.save();g.translate(a.x,a.y);g.rotate(a.a);g.globalAlpha=(1-age/32)*(a.onRock?.13:.26);
   if(a.heavy){
    for(let dx of [-a.w,a.w]){
-    g.fillStyle='#633218';g.fillRect(dx-4,-5,8,10);
-    g.fillStyle='#f4ce8a';for(let y=-4;y<5;y+=3)g.fillRect(dx-3.7,y,7.4,.85)
+    g.fillStyle='#633218';g.fillRect(dx-3.7,-a.span*.5,7.4,a.span+.28);
+    g.fillStyle='#f4ce8a';for(let y=-a.span*.5+1;y<a.span*.5;y+=3)g.fillRect(dx-3.7,y,7.4,.85)
    }
    g.restore();continue
   }
   for(let dx of [-a.w,a.w]){
-   g.fillStyle='#714322';g.fillRect(dx-2,-6,4,13);
-   g.fillStyle='#ffebb4';g.fillRect(dx-2,-6,1,13);g.fillRect(dx-2,0,5,1);g.fillRect(dx-2,5,5,1)
+   g.fillStyle='#714322';g.fillRect(dx-1.5,-a.span*.5,3,a.span+.3);
+   g.fillStyle='#ffebb4';g.fillRect(dx-1.5,-a.span*.5,.65,a.span);g.fillRect(dx-1.5,0,3,.8)
   }g.restore()
  }
 }
@@ -1994,7 +2149,7 @@ function draw(){
  drawSurface();let g=ctx;g.clearRect(0,0,sw,sh);g.save();g.translate(sw/2-cam.x*scale,sh/2-cam.y*scale);g.scale(scale,scale);
  for(let o of ore){for(let i=0;i<3;i++){let t=elapsed*1.66+i*1.6+o.x,x=o.x+Math.sin(i*12+o.y)*o.r*.57,y=o.y+Math.cos(i*17)*o.r*.35,r=Math.max(0,Math.sin(t)*3.8);g.fillStyle='white';g.fillRect(x-r,y,2*r,1.8);g.fillRect(x,y-r,1.8,2*r)}}
  for(let p of selected.length>3?[selected.find(p=>p.dest||p.target)||selected[0]]:selected){let d=p.target||p.dest||(p.i===8&&p.order==="mine"?(p.returning?teamUnits(0,1).length?door(nearest(p,teamUnits(0,1))).stop:null:p.field):null);if(!d||overview||p.team||p.target&&!visible(p.target))continue;const pathEnd=d;d={...projected(d),y:projected(d).y-(air(p)&&!p.target?77:0)};g.save();g.globalAlpha=selected.length>1?.5:.88;g.lineWidth=1.45/scale;g.setLineDash([5/scale,7/scale]);g.strokeStyle=p.target?'#ffc39d':'#fff4c4';g.beginPath();g.moveTo(p.x,projected(p).y);if(p.path&&p.goal===pathEnd)for(let v of p.path)g.lineTo(v.x,v.y);g.lineTo(d.x,d.y);g.stroke();g.restore()}
- layTracks(g);for(let p of bodies)if(air(p)&&seenByUs(p))aircraft(g,p,true);for(let p of bodies)if(!p.speed&&seenByUs(p)&&Math.abs(p.x-cam.x)<sw/(2*scale)+140&&Math.abs(p.y-cam.y)<sh/(2*scale)+140)basePad(p);
+ layTracks(g);for(let p of bodies)if(air(p)&&seenByUs(p))aircraft(g,p,true);
  for(let [x,y] of [[1540,2000],[3677,3776],[2455,3070],[3225,862],[4690,2562],[1128,2658],[4148,568],[3066,2580],[2356,4200]])g.drawImage(sprites[0][14],x,y,49,44);
  for(let c of caches)if(!c.taken){halo(g,c.x,c.y,29+Math.sin(elapsed*2)*4,'#ffe676bb','#fff10000');g.drawImage(sprites[0][13],c.x-17,c.y-13,34,26)}
   for(let f of fx)if(f.type==='fallen'&&visible(f)){g.save();g.translate(f.x,f.y);g.globalAlpha=Math.min(1,f.left*1.4);drawPatrol(g,f.p,25+Math.min(6,Math.floor((f.time-f.left)*17)),true);g.restore()}
@@ -2649,7 +2804,10 @@ function drawWorm(g,w){
  plume(true);g.restore()
 }
 const reel=$('#breachDemo'),seek=$('#reelTime'),play=$('#reelPlay');
-const previewTerrain=new Image();previewTerrain.src=MAPS[1].src;
+// Keep data URLs from the portable export intact. Hosted assets have a
+// version key so existing installations pick up the new maps on reload.
+const terrainURL=src=>src.startsWith('data:')?src:src+'?rev=strata1';
+const previewTerrain=new Image();previewTerrain.src=terrainURL(MAPS[1].src);
 let reelTime=0,reelPlaying=true,reelLast=0,backdrop,audition=false;
 function resetReel(){
  reelTime=0;reelPlaying=true;reelLast=0;audition=false;play.textContent='Pause';backdrop=canvas(reel.width,reel.height);
@@ -2706,7 +2864,7 @@ function showLobby(){
 }
 function refreshLobby(){
  const data=MAPS[draft.map];
- $('#recon').src=data.thumb;
+ $('#recon').src=terrainURL(data.thumb);
  $('#mapTitle').textContent=data.name;
  $('#brief').textContent=data.description;
  document.querySelectorAll('#battlefields button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.map===draft.map));
@@ -2740,7 +2898,7 @@ async function launch(){
  launching=true;$('#launch').disabled=true;$('#launch').textContent='Deploying…';
  const next={...draft};
  try{
-  const im=new Image();im.src=MAPS[next.map].src;await im.decode();
+  const im=new Image();im.src=terrainURL(MAPS[next.map].src);await im.decode();
   hdMap=im;options=next;const lg=land.getContext('2d');lg.imageSmoothingQuality='high';lg.drawImage(im,0,0,land.width,land.height);
   let first=!unlocked;unlocked=false;
   displayMode(first?location.hash!=='#classic':hd);
@@ -2758,7 +2916,7 @@ for(let key of ['zoom','difficulty','credits'])$('#'+key).onchange=e=>draft[key]
 for(let key of ['worms','fog'])$('#'+key).onchange=e=>{draft[key]=e.target.checked;refreshLobby()};
 for(let i of [1,2,3,4,0]){
  let b=document.createElement('button'),m=MAPS[i];b.dataset.map=i;
- b.innerHTML='<img alt="" src="'+m.thumb+'"><div><strong>'+m.name+'</strong><span>'+m.tag+'</span></div>';
+ b.innerHTML='<img alt="" src="' +terrainURL(m.thumb)+'"><div><strong>'+m.name+'</strong><span>'+m.tag+'</span></div>';
  b.onclick=()=>{draft.map=i;refreshLobby();cue('button')};$('#battlefields').append(b)
 }
 houseNames.forEach((name,i)=>{

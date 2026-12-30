@@ -8,7 +8,7 @@ const SunriftArt=(()=>{
  const atlases=['art/ivory.webp','art/iron.webp','art/chrome.webp','art/sietch.webp'];
  const slot={0:0,15:0,1:1,2:2,3:3,4:4,5:5,16:6,17:7,9:11,22:11,20:14,21:15};
  const paving={src:'art/paving.webp',width:2048,height:1152,
-  rect:[null,[97,224,158],[358,144,316],[787,65,474]],darkRow:549};
+  rect:[null,[97,224,158],[358,144,316],[787,65,474]],cracked:[1363,224,158],darkRow:549};
  const styles={
   0:{visualScale:1.02},15:{visualScale:1.03},
   1:{visualScale:1.02},2:{visualScale:1.02},17:{visualScale:1.02},
