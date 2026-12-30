@@ -15,7 +15,7 @@ const {chassis}=SunriftArt;
 const eliteStrip=new Image(),officerSheet=new Image();eliteStrip.src='art/commandos.webp';officerSheet.src='art/officers.webp';
 const patrol=new Image();patrol.src='art/patrol.webp';
 const armor=new Image();armor.src='art/armor.webp';
-const harvesterSheet=new Image();harvesterSheet.src=SunriftArt.harvester.src;
+const harvesterSheets=SunriftArt.harvester.src.map(src=>{const img=new Image();img.src=src;return img});
 const pavementSheet=new Image();pavementSheet.src=SunriftArt.paving.src;
 const atlases=[...SunriftArt.atlases,'art/shared.webp','art/silos.webp','art/gem-sunrift-reserve.webp','art/gem-fremen-reserve.webp'].map(src=>{let img=new Image();img.src=src;return img});
 const W=6144,H=4608,clamp=(v,l,h)=>Math.max(l,Math.min(v,h)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),rnd=n=>Math.random()*n;
@@ -394,20 +394,12 @@ function vehiclePortrait(house,id){
 }
 const harvesters=[];
 function prepareHarvester(house){
- const {slot,columns,poster,poses}=SunriftArt.harvester;
- const frames=harvesters[house]=new Map();
- frames.set(-1,spritePair(atlasCell(atlases[house],slot),88));
- for(let column=0;column<columns;column++){
-  const {x,y,w,h}=SunriftArt.harvesterCell(harvesterSheet,house,column);
-  const crop=canvas(w,h),g=crop.getContext('2d');
-  g.drawImage(harvesterSheet,x,y,w,h,0,0,w,h);
-  const box=SunriftArt.bounds([g.getImageData(0,0,w,h).data],w,h,{alpha:116});
-  const frame=canvas(box.width,box.height);
-  frame.getContext('2d').drawImage(crop,-box.x,-box.y);
-  texturePyramid(frame);
-  frames.set(column,spritePair(frame,88))
- }
- return frames.get(poses[poster])
+ const sheet=harvesters[house]=harvesterSheets[house];
+ const cell=SunriftArt.harvesterCell(sheet,SunriftArt.harvester.poster,0);
+ const poster=canvas(cell.w,cell.h);
+ poster.getContext('2d').drawImage(sheet,cell.x,cell.y,cell.w,cell.h,0,0,cell.w,cell.h);
+ texturePyramid(poster);
+ return spritePair(poster,88)
 }
 function makeArt(){
  for(let team=0;team<4;team++){
@@ -1236,6 +1228,12 @@ function useOfficer(t,s){
  if(target)queueSkill(p,target)
 }
 
+// Accumulate signed ground travel in shoe pitches. Turns and stops do not
+// borrow frames from a wall clock, and backing up reverses the belt.
+function advanceBelt(p,distance){
+ const art=SunriftArt.harvester;
+ p.belt=((p.belt??0)+distance/(p.size*art.span*art.pitch))%1
+}
 function move(p,q,dt,stop=5){
  if(p.slowUntil>elapsed)dt*=.29;
  const d=dist(p,q);if(d<=stop+1){p.path=null;return true}
@@ -1265,10 +1263,11 @@ function move(p,q,dt,stop=5){
  let vx=Math.sin(p.angle),vy=-Math.cos(p.angle),x=p.x+vx*delta,y=p.y+vy*delta;
  if(!air(p)&&walls[cell(x,y)]&&!walls[cell(p.x,p.y)]){p.path=[nodeAt(cell(p.x,p.y))];p.repath=elapsed+.45;return false}
  if(foot(p))stepTrooper(p,x,y,terrain);
+ if(p.i===8)advanceBelt(p,Math.hypot(x-p.x,y-p.y));
  p.x=x;p.y=y;p.walk=elapsed;p.trail-=dt;
  if(!foot(p)&&!air(p)&&p.trail<0){
   p.trail=.115;
-  if(terrain!==1){tracks.push({x,y,a:p.angle,w:p.r*.88,t:elapsed});if(tracks.length>1900)tracks.splice(0,200)}
+  if(terrain!==1||p.i===8){tracks.push({x,y,a:p.angle,w:p.i===8?p.size*.23:p.r*.88,t:elapsed,heavy:p.i===8,onRock:terrain===1});if(tracks.length>1900)tracks.splice(0,200)}
   effect('dust',x-vx*p.r,y-vy*p.r,.72,terrain===1?6:16)
  }
  return false
@@ -1301,6 +1300,7 @@ function unloadAtBay(p,ref,dt){
  p.angle=turn(p.angle,gate.angle,dt*3.3);
  if(Math.abs(wrap(gate.angle-p.angle))>.02)return false;
  const d=dist(p,gate.stop),k=d?Math.min(1,dt*41/d):1;
+ advanceBelt(p,-d*k);
  p.x+=(gate.stop.x-p.x)*k;p.y+=(gate.stop.y-p.y)*k;
  if(d>1){p.walk=elapsed;return false}
  p.angle=gate.angle;p.dockedAt??=elapsed;
@@ -1335,6 +1335,7 @@ function mine(p,dt){
    else sides[p.team].bank+=amount
   }
  }else if(move(p,f,dt,f.r*.46)){
+  p.cuttingAt=elapsed;
   p.carry=Math.min(LOAD,p.carry+dt*(p.team?22:34));
   if(rnd(1)<.22)effect('spark',p.x+rnd(26)-13,p.y-17,.5,4,'#edc3ff')
  }
@@ -1554,20 +1555,19 @@ function showRig(g,p,s){
  const resolution=inMenu?1:scale*density;g.shadowColor='#281711bc';g.shadowOffsetX=resolution*s*.077;g.shadowOffsetY=resolution*s*.088;g.shadowBlur=hd?1.3*resolution:0;
  if(p.hit>0)g.filter='brightness(1.85)';
  if(p.i===8){
-  const {column,mirror,dir}=SunriftArt.harvesterPose(p.angle);
-  const im=harvesters[skin(p.team)].get(column)[hd?0:1];
-  const span=s*(dir%2?1.02:dir%4===2?1.06:.96);
-  const k=span/Math.max(im.width,im.height),w=im.width*k,h=im.height*k;
-  const bounce=elapsed-p.walk<.1?.42*Math.sin(elapsed*22+p.x*.031):0;
-  if(mirror)g.scale(-1,1);
-  g.drawImage(level(im,span*resolution),-w/2,-h/2-s*.05+bounce,w,h)
+  const sheet=harvesters[skin(p.team)],{heading,row}=SunriftArt.harvesterPose(p,elapsed);
+  const c=SunriftArt.harvesterCell(sheet,heading,row),span=s*SunriftArt.harvester.span;
+  // The camera targets z=1.05m. Keep the track midpoint over the world point.
+  const lift=span*1.05/7.72*Math.sqrt(1-SunriftArt.harvester.projection**2);
+  g.shadowOffsetY=resolution*s*.042;g.shadowOffsetX=resolution*s*.065;
+  g.drawImage(sheet,c.x,c.y,c.w,c.h,-span/2,-span/2-lift,span,span)
  }else{
   const recoil=clamp(1-(elapsed-(p.shot??-1))/.15,0,1)*s*.051;
   SunriftArt.paintRig(g,armor,skin(p.team),p.i,facing(p.angle),facing(bearing),sz,
    -Math.sin(bearing)*recoil,Math.cos(bearing)*recoil,1.6*resolution)
  }
  g.restore();
- if(p.i===8&&p.order==='mine'&&!p.returning&&elapsed-p.walk>.14&&p.carry>0&&p.carry<LOAD){
+ if(p.i===8&&p.order==='mine'&&!p.returning&&elapsed-p.cuttingAt<.12){
   g.save();g.rotate(p.angle);
   for(let j=0;j<8;j++){let w=(elapsed*3+j*.19)%1;circle(g,Math.sin(j*13)*s*.26,-s*(.55-w*.19),1+w*1.6,j%2?'#ef8f26':'#ffce63')}
   g.restore()
@@ -1576,7 +1576,14 @@ function showRig(g,p,s){
 function layTracks(g){
  for(let a of tracks){if(!visible(a))continue;
   let age=elapsed-a.t;if(age>16||Math.abs(a.x-cam.x)*scale>sw*.52||Math.abs(a.y-cam.y)*scale>sh*.52)continue;
-  g.save();g.translate(a.x,a.y);g.rotate(a.a);g.globalAlpha=(1-age/16)*.31;
+  g.save();g.translate(a.x,a.y);g.rotate(a.a);g.globalAlpha=(1-age/16)*(a.onRock?.14:.31);
+  if(a.heavy){
+   for(let dx of [-a.w,a.w]){
+    g.fillStyle='#633218';g.fillRect(dx-4,-5,8,10);
+    g.fillStyle='#f4ce8a';for(let y=-4;y<5;y+=3)g.fillRect(dx-3.7,y,7.4,.85)
+   }
+   g.restore();continue
+  }
   for(let dx of [-a.w,a.w]){
    g.fillStyle='#714322';g.fillRect(dx-2,-6,4,13);
    g.fillStyle='#ffebb4';g.fillRect(dx-2,-6,1,13);g.fillRect(dx-2,0,5,1);g.fillRect(dx-2,5,5,1)
@@ -2674,7 +2681,7 @@ function drawReel(now){
  reelLast=now;seek.value=Math.round(1000*reelTime);
  const g=reel.getContext('2d'),t=reelTime-2.45;
  g.drawImage(backdrop,0,0);g.save();g.translate(768,312);g.scale(2,2);
- const rig={team:0,i:8,size:69,x:-19+Math.min(t,0)*63,y:5,angle:Math.PI*.5};
+ const rig={team:0,i:8,size:69,belt:reelTime*22,x:-19+Math.min(t,0)*63,y:5,angle:Math.PI*.5};
  g.fillStyle='#84411750';
  for(let x=rig.x-34;x>-388;x-=5)for(let y of [-13,13])g.fillRect(x,y+rig.y,3,6);
  if(t<0){g.save();g.translate(rig.x,rig.y);showRig(g,rig,rig.size);g.restore()}
@@ -2806,7 +2813,7 @@ for(let i=0;i<44;i++){
 
 
 showLobby();switchToMenu();
-Promise.all([...sheetImages.values(),harvesterSheet,pavementSheet,breach,armor,patrol,eliteStrip,officerSheet,...atlases].map(img=>img.decode())).then(()=>{
+Promise.all([...sheetImages.values(),...harvesterSheets,pavementSheet,breach,armor,patrol,eliteStrip,officerSheet,...atlases].map(img=>img.decode())).then(()=>{
  makeArt();artReady=true;$('#codex').disabled=false;useGrid();
  document.querySelectorAll('#factions canvas').forEach((c,t)=>fillArt(c,hdSprites[t][24]));
  $('#launch').disabled=false;$('#launch').innerHTML='Start skirmish <span>»</span>'

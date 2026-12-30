@@ -114,36 +114,44 @@ console.log('Nine terrain-blended concrete layouts, three bare Fremen footprints
   const cell=A.rigCell({width:8192,height:9216},house,A.chassis[id],20);
   assert.equal(cell.y,calls[0][1]*2);assert.equal(cell.w,256)
  }
- // Check the actual menu registration and field draw for each house. Mark
- // the source cell so a generic substitute cannot pass a size-only test.
- const sheet={width:1254,height:1254};
- const art=Array.from({length:4},(_,house)=>({house}));
- const prepare=Function('SunriftArt','atlases','harvesterSheet','canvas','atlasCell','spritePair','texturePyramid',
-  part('const harvesters=[]','function makeArt(')+'return {prepareHarvester,harvesters}')(A,art,sheet,
-  (width,height)=>({width,height,getContext:()=>({drawImage:noop,getImageData:()=>({data:new Uint8Array(width*height*4).fill(255)})})}),
-  (src,slot)=>({...src,slot,width:443,height:399}),im=>[im,im],noop);
- const render=Function('SunriftArt','harvesters','skin','level',
-  'const inMenu=false,scale=1,density=1,elapsed=0,hd=true;'+part('function showRig(', 'function layTracks(')+'return showRig')(A,prepare.harvesters,t=>t,im=>im);
+ // Exercise the real field renderer and compare the poster source rectangle.
+ const sheets=A.harvester.src.map((src,house)=>{
+   const file=fs.readFileSync('dist/'+src);
+   assert.equal(file.toString('ascii',8,12),'WEBP');
+   assert.equal(file.toString('ascii',12,16),'VP8X');
+   return {width:1+file.readUIntLE(24,3),height:1+file.readUIntLE(27,3),house}
+ });
+ const prep=Function('SunriftArt','harvesterSheets','canvas','spritePair','texturePyramid',
+  part('const harvesters=[]','function makeArt(')+'return {prepareHarvester,harvesters}')(A,sheets,
+  (width,height)=>{const im={width,height};im.getContext=()=>({drawImage:(...a)=>im.draw=a});return im},im=>[im,im],noop);
+ const render=Function('SunriftArt','harvesters','skin',
+  'const inMenu=false,scale=1,density=1,elapsed=0,hd=true;'+part('function showRig(', 'function layTracks(')+'return showRig')(A,prep.harvesters,t=>t);
+ const advance=Function('SunriftArt',part('function advanceBelt(', 'function move(')+'return advanceBelt')(A);
  for(let house=0;house<4;house++){
-  const poster=prepare.prepareHarvester(house)[0];
-  assert.equal(poster.house,house);assert.equal(poster.slot,10);
-  for(let j=-32;j<32;j++){
-   const angle=j*Math.PI/16,{dir,column,mirror}=A.harvesterPose(angle);
-   assert(Math.cos(angle-dir*Math.PI/4)>=Math.cos(Math.PI/8)-1e-6);
-   assert.equal(column,[3,2,1,-1,0,-1,1,2][dir]);
-   let mirrored=false,drawn;
-   const ctx={save:noop,restore:noop,beginPath:noop,ellipse:noop,fill:noop,
-    scale:(x,y)=>{mirrored=x===-1&&y===1},drawImage:im=>{drawn=im}};
-   render(ctx,{i:8,angle,team:house},69);
-   assert.equal(mirrored,dir>0&&dir<4);assert.equal(mirrored,mirror);
-   assert.strictEqual(drawn,prepare.harvesters[house].get(column)[0]);
-   if(dir===3||dir===5)assert.strictEqual(drawn,poster)
+  const poster=prep.prepareHarvester(house)[0],sheet=sheets[house];
+  const p={team:house,i:8,size:69,angle:0},cells=new Set();
+  let drawn;
+  const ctx={save:noop,restore:noop,beginPath:noop,ellipse:noop,fill:noop,drawImage:(...a)=>drawn=a};
+  for(let j=0;j<32;j++){
+   const a=j*Math.PI/16;
+   p.angle=Math.atan2(Math.sin(a),Math.cos(a)*A.harvester.projection);
+   render(ctx,p,69);
+   const {heading,row}=A.harvesterPose(p,0);
+   assert.equal(heading,j);assert.equal(row,0);assert.strictEqual(drawn[0],sheet);
+   if(j===20)assert.deepStrictEqual(drawn.slice(0,5),poster.draw.slice(0,5));
+   for(let r=0;r<12;r++){
+    const c=A.harvesterCell(sheet,heading,r);
+    cells.add(c.x+','+c.y);
+    assert(c.x+c.w<=sheet.width&&c.y+c.h<=sheet.height)
+   }
   }
-  for(let n=0;n<4;n++){
-   const c=A.harvesterCell(sheet,house,n);
-   assert.equal(c.x+c.w,n===3?sheet.width:A.harvesterCell(sheet,house,n+1).x);
-   assert.equal(c.y+c.h,house===3?sheet.height:A.harvesterCell(sheet,house+1,n).y)
-  }
+  assert.equal(cells.size,384);
+  const pitch=p.size*A.harvester.span*A.harvester.pitch;
+  advance(p,pitch*.39);assert.equal(A.harvesterPose(p,1).row,1);
+  advance(p,-pitch*.32);assert.equal(A.harvesterPose(p,2).row,0);
+  p.order='mine';p.cuttingAt=1;assert.equal(A.harvesterPose(p,1).row,4);
+  p.dockedAt=2;p.returning=true;
+  assert.equal(A.harvesterPose(p,2.43).row,11);assert.equal(A.harvesterPose(p,2.87).row,0)
  }
  assert(g.includes('if(id===8)pair=prepareHarvester(team)'));assert(!A.chassis[8]);
  assert(g.includes('pair=vehiclePortrait(team,id)'));

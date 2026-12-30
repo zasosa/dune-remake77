@@ -77,20 +77,30 @@ const SunriftArt=(()=>{
   const sequence=working?clip.work:clip.idle;
   return sequence[Math.floor(Math.max(0,t)*clip.fps)%sequence.length]
  }
- // Harvester poster and front quarters come from the faction's original
- // sheet. The companion sheet supplies front, side, rear quarter and rear.
- const harvester={src:'art/haulers.webp',slot:10,columns:4,rows:4,poster:5,
-  poses:[3,2,1,-1,0,-1,1,2]};
- function harvesterPose(angle){
-  const dir=(Math.round(angle*4/Math.PI)%8+8)%8;
-  return {dir,column:harvester.poses[dir],mirror:dir>0&&dir<4}
+ // All animation cells share the same camera, origin, pixels per metre and
+ // forward axis. This also keeps the front blade from shifting the chassis.
+ const harvester={src:['art/crawler-atreides.webp','art/crawler-harkonnen.webp',
+  'art/crawler-ordos.webp','art/crawler-fremen.webp'],columns:32,rows:12,poster:20,
+  projection:20.45/Math.hypot(26,20.45),span:1.36,pitch:.233/7.72};
+ function harvesterPose(p,time){
+  const {columns,projection}=harvester;
+  const theta=Math.atan2(Math.sin(p.angle)*projection,Math.cos(p.angle));
+  const heading=(Math.round(theta*columns/(2*Math.PI))+columns)%columns;
+  let row=Math.floor((p.belt??0)*4)&3;
+  if(p.dockedAt!=null&&p.returning){
+   // Reverse the lift before the truck leaves the bay.
+   const t=Math.max(0,Math.min(1,(time-p.dockedAt)/.85));
+   row=[0,8,9,10,11,11,11,10,9,8,0][Math.floor(t*10)];
+  }else if(p.order==='mine'&&!p.returning&&time-p.cuttingAt<.12){
+   row=4+(Math.floor(time*12)&3)
+  }
+  return {heading,row}
  }
- function harvesterCell(sheet,house,column){
-  const {columns,rows}=harvester;
-  if(!Number.isInteger(house)||house<0||house>=rows||
-    !Number.isInteger(column)||column<0||column>=columns)throw Error('Invalid harvester pose');
-  const dx=sheet.width/columns,dy=sheet.height/rows,x=Math.round(column*dx),y=Math.round(house*dy);
-  return {x,y,w:Math.round((column+1)*dx)-x,h:Math.round((house+1)*dy)-y}
+ function harvesterCell(sheet,heading,row){
+  const {columns,rows}=harvester,w=sheet.width/columns,h=sheet.height/rows;
+  if(!Number.isInteger(w)||w<=0||w!==h||!Number.isInteger(heading)||heading<0||heading>=columns||
+     !Number.isInteger(row)||row<0||row>=rows)throw Error('Invalid harvester frame');
+  return {x:heading*w,y:row*h,w,h}
  }
  // Combat vehicles have a separate rotating weapon layer.
  const chassis={6:0,7:1,18:3,19:4},mount={6:5,7:6,18:7,19:8};
