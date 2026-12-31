@@ -1,8 +1,14 @@
 # Sunrift
 
-A 2D desert strategy game for the browser. Pick a faction, choose one of five maps and defend your headquarters against three rivals. The skirmish menu controls fog, worms, starting position, difficulty, funds and maximum zoom.
+A 2D desert strategy game for desktop and browser. Pick a faction, choose one of five maps and defend your headquarters against three rivals. The skirmish menu controls fog, worms, starting position, difficulty, funds and maximum zoom.
 
-## Play locally
+## Sunrift Skirmish v0.3
+
+[Desktop downloads and editable project](https://github.com/zasosa/dune-remake77/releases/tag/v0.3) · [Godot project and controls](Sunrift-Godot/README.md)
+
+The desktop edition runs offline on macOS and Windows. To edit it, import `Sunrift-Godot/project.godot` into Godot 4.5.1 Standard. The original browser game remains in `dist`.
+
+## Play the browser edition locally
 
 Run `python3 -m http.server 8000 --bind 127.0.0.1 --directory dist` from the project root, then open [the local game](http://127.0.0.1:8000/). The game has no runtime dependencies or external asset requests.
 

@@ -1,0 +1,812 @@
+[
+  {
+    "name": "Command HQ",
+    "size": 131,
+    "health": 1300,
+    "cost": 0,
+    "speed": 0,
+    "reach": 0,
+    "damage": 0,
+    "delay": 0,
+    "power": -80,
+    "pad": {
+      "n": 3,
+      "rear": 4
+    },
+    "slot": 0,
+    "profiles": [
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      }
+    ],
+    "labels": [
+      "Command HQ",
+      "Command HQ",
+      "Assembly HQ",
+      "Command HQ"
+    ]
+  },
+  {
+    "name": "Refinery",
+    "size": 123,
+    "health": 720,
+    "cost": 450,
+    "speed": 0,
+    "reach": 0,
+    "damage": 0,
+    "delay": 0,
+    "power": 30,
+    "pad": {
+      "n": 3,
+      "rear": 4,
+      "exits": [
+        [
+          0.32,
+          0.83,
+          40,
+          44
+        ],
+        [
+          -0.31,
+          -0.74,
+          40,
+          44
+        ],
+        [
+          0.23,
+          0.94,
+          40,
+          44
+        ],
+        [
+          -0.15,
+          -0.57,
+          46,
+          36
+        ]
+      ]
+    },
+    "slot": 1,
+    "profiles": [
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      }
+    ],
+    "labels": [
+      "Refinery",
+      "Refinery",
+      "Spice refinery",
+      "Spice works"
+    ]
+  },
+  {
+    "name": "War factory",
+    "size": 126,
+    "health": 820,
+    "cost": 650,
+    "speed": 0,
+    "reach": 0,
+    "damage": 0,
+    "delay": 0,
+    "power": 45,
+    "pad": {
+      "n": 3,
+      "rear": 4,
+      "exits": [
+        [
+          -0.15,
+          -0.67,
+          36,
+          38
+        ],
+        [
+          -0.16,
+          -0.64,
+          36,
+          38
+        ],
+        [
+          -0.24,
+          -0.72,
+          36,
+          38
+        ],
+        [
+          -0.1,
+          -0.58,
+          36,
+          38
+        ]
+      ]
+    },
+    "slot": 2,
+    "profiles": [
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 0.96,
+        "maxHeight": 1.1,
+        "src": "art/foundry.webp",
+        "effect": "foundry"
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      }
+    ],
+    "labels": [
+      "War factory",
+      "Foundry",
+      "Heavy factory",
+      "Cave forge"
+    ]
+  },
+  {
+    "name": "Reactor",
+    "size": 103,
+    "health": 550,
+    "cost": 300,
+    "speed": 0,
+    "reach": 0,
+    "damage": 0,
+    "delay": 0,
+    "power": -100,
+    "pad": {
+      "n": 2,
+      "rear": 13
+    },
+    "slot": 3,
+    "profiles": [
+      {
+        "visualScale": 1.085,
+        "maxHeight": 1.1,
+        "effect": "violet"
+      },
+      {
+        "visualScale": 1.085,
+        "maxHeight": 1.1,
+        "effect": "ember"
+      },
+      {
+        "visualScale": 1.035,
+        "maxHeight": 1.1,
+        "src": "art/blue-intakes.webp",
+        "effect": "intakes"
+      },
+      {
+        "visualScale": 1.01,
+        "maxHeight": 1.29,
+        "effect": "sails",
+        "bounds": [
+          0,
+          0,
+          1,
+          1
+        ]
+      }
+    ],
+    "labels": [
+      "Dynamos",
+      "Turbines",
+      "Windtrap",
+      "Windcatcher"
+    ]
+  },
+  {
+    "name": "Gun turret",
+    "size": 66,
+    "health": 510,
+    "cost": 350,
+    "speed": 0,
+    "reach": 224,
+    "damage": 31,
+    "delay": 1.05,
+    "power": 30,
+    "pad": {
+      "n": 1,
+      "rear": 10
+    },
+    "slot": 4,
+    "profiles": [
+      {
+        "visualScale": 1.03,
+        "maxHeight": 1.17
+      },
+      {
+        "visualScale": 1.03,
+        "maxHeight": 1.17
+      },
+      {
+        "visualScale": 1.03,
+        "maxHeight": 1.17
+      },
+      {
+        "visualScale": 1.03,
+        "maxHeight": 1.17
+      }
+    ],
+    "labels": [
+      "Gun turret",
+      "Gun turret",
+      "Gun turret",
+      "Rock gun"
+    ]
+  },
+  {
+    "name": "Radar",
+    "size": 91,
+    "health": 410,
+    "cost": 250,
+    "speed": 0,
+    "reach": 0,
+    "damage": 0,
+    "delay": 0,
+    "power": 15,
+    "pad": {
+      "n": 2,
+      "rear": 13
+    },
+    "slot": 5,
+    "profiles": [
+      {
+        "visualScale": 1,
+        "maxHeight": 1.19
+      },
+      {
+        "visualScale": 1,
+        "maxHeight": 1.19
+      },
+      {
+        "visualScale": 1,
+        "maxHeight": 1.19
+      },
+      {
+        "visualScale": 1,
+        "maxHeight": 1.09
+      }
+    ],
+    "labels": [
+      "Radar",
+      "Radar",
+      "Sensor outpost",
+      "Watchpost"
+    ]
+  },
+  {
+    "name": "Siege tank",
+    "size": 50,
+    "health": 330,
+    "cost": 400,
+    "speed": 69,
+    "reach": 163,
+    "damage": 36,
+    "delay": 1.25,
+    "power": 0,
+    "pad": null,
+    "slot": -1,
+    "profiles": [
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      }
+    ],
+    "labels": [
+      "Siege tank",
+      "Siege tank",
+      "Combat tank",
+      "Siege tank"
+    ]
+  },
+  {
+    "name": "Sand scout",
+    "size": 37,
+    "health": 145,
+    "cost": 180,
+    "speed": 118,
+    "reach": 123,
+    "damage": 12,
+    "delay": 0.56,
+    "power": 0,
+    "pad": null,
+    "slot": -1,
+    "profiles": [
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      }
+    ],
+    "labels": [
+      "Sand scout",
+      "Raider",
+      "Scout trike",
+      "Sand trike"
+    ]
+  },
+  {
+    "name": "Harvester",
+    "size": 69,
+    "health": 310,
+    "cost": 320,
+    "speed": 63,
+    "reach": 0,
+    "damage": 0,
+    "delay": 0,
+    "power": 0,
+    "pad": null,
+    "slot": -1,
+    "profiles": [
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      }
+    ],
+    "labels": [
+      "Harvester",
+      "Harvester",
+      "Harvester",
+      "Harvester"
+    ]
+  },
+  {
+    "name": "Rifleman",
+    "size": 25,
+    "health": 78,
+    "cost": 75,
+    "speed": 62,
+    "reach": 120,
+    "damage": 9,
+    "delay": 0.63,
+    "power": 0,
+    "pad": null,
+    "slot": 11,
+    "profiles": [
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      }
+    ],
+    "labels": [
+      "Rifleman",
+      "Trooper",
+      "Sentinel",
+      "Rifleman"
+    ]
+  },
+  null,
+  null,
+  null,
+  null,
+  null,
+  {
+    "name": "Sietch",
+    "size": 148,
+    "health": 1500,
+    "cost": 0,
+    "speed": 0,
+    "reach": 0,
+    "damage": 0,
+    "delay": 0,
+    "power": -120,
+    "pad": {
+      "n": 3,
+      "rear": 4
+    },
+    "slot": 0,
+    "profiles": [
+      {
+        "visualScale": 1.03,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.03,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.03,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.03,
+        "maxHeight": 1.1
+      }
+    ],
+    "labels": [
+      "Sietch",
+      "Sietch",
+      "Sietch",
+      "Sietch"
+    ]
+  },
+  {
+    "name": "Missile tower",
+    "size": 79,
+    "health": 520,
+    "cost": 600,
+    "speed": 0,
+    "reach": 296,
+    "damage": 51,
+    "delay": 1.72,
+    "power": 45,
+    "pad": {
+      "n": 1,
+      "rear": 10
+    },
+    "slot": 6,
+    "profiles": [
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.18
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.18
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.18
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.18
+      }
+    ],
+    "labels": [
+      "Missile tower",
+      "Missile tower",
+      "Missile tower",
+      "Rocket tower"
+    ]
+  },
+  {
+    "name": "Barracks",
+    "size": 104,
+    "health": 640,
+    "cost": 280,
+    "speed": 0,
+    "reach": 0,
+    "damage": 0,
+    "delay": 0,
+    "power": 15,
+    "pad": {
+      "n": 2,
+      "rear": 4,
+      "exit": [
+        -0.19,
+        -0.51,
+        24,
+        22
+      ]
+    },
+    "slot": 7,
+    "profiles": [
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      }
+    ],
+    "labels": [
+      "Guardhouse",
+      "Barracks",
+      "Stealth barracks",
+      "Camp"
+    ]
+  },
+  {
+    "name": "Launcher",
+    "size": 56,
+    "health": 200,
+    "cost": 520,
+    "speed": 56,
+    "reach": 310,
+    "damage": 61,
+    "delay": 2.55,
+    "power": 0,
+    "pad": null,
+    "slot": -1,
+    "profiles": [
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      }
+    ],
+    "labels": [
+      "Launcher",
+      "Launcher",
+      "Missile pod",
+      "Launcher"
+    ]
+  },
+  {
+    "name": "Heavy tank",
+    "size": 66,
+    "health": 510,
+    "cost": 680,
+    "speed": 47,
+    "reach": 181,
+    "damage": 35,
+    "delay": 1.57,
+    "power": 0,
+    "pad": null,
+    "slot": -1,
+    "profiles": [
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      }
+    ],
+    "labels": [
+      "Twin cannon",
+      "Juggernaut",
+      "Heavy tank",
+      "Heavy tank"
+    ]
+  },
+  {
+    "name": "Strike jet",
+    "size": 90,
+    "health": 170,
+    "cost": 760,
+    "speed": 164,
+    "reach": 189,
+    "damage": 27,
+    "delay": 1.04,
+    "power": 0,
+    "pad": null,
+    "slot": 14,
+    "profiles": [
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      }
+    ],
+    "labels": [
+      "Gunship",
+      "Strike jet",
+      "Strike jet",
+      "Dragonfly"
+    ]
+  },
+  null,
+  {
+    "name": "Fremen ranger",
+    "size": 29,
+    "health": 110,
+    "cost": 85,
+    "speed": 86,
+    "reach": 155,
+    "damage": 18,
+    "delay": 0.84,
+    "power": 0,
+    "pad": null,
+    "slot": 11,
+    "profiles": [
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      }
+    ],
+    "labels": [
+      "Fremen ranger",
+      "Fremen ranger",
+      "Fremen ranger",
+      "Ranger"
+    ]
+  },
+  {
+    "name": "Spice silo",
+    "size": 80,
+    "health": 480,
+    "cost": 180,
+    "speed": 0,
+    "reach": 0,
+    "damage": 0,
+    "delay": 0,
+    "power": 5,
+    "pad": {
+      "n": 1,
+      "rear": 17
+    },
+    "slot": -1,
+    "profiles": [
+      {
+        "visualScale": 0.99,
+        "maxHeight": 1.22
+      },
+      {
+        "visualScale": 0.99,
+        "maxHeight": 1.22
+      },
+      {
+        "visualScale": 0.99,
+        "maxHeight": 1.22
+      },
+      {
+        "visualScale": 0.99,
+        "maxHeight": 1.22
+      }
+    ],
+    "labels": [
+      "Spice silo",
+      "Spice silo",
+      "Spice silo",
+      "Stockpile"
+    ]
+  },
+  {
+    "name": "Commando",
+    "size": 39,
+    "health": 385,
+    "cost": 900,
+    "speed": 98,
+    "reach": 186,
+    "damage": 32,
+    "delay": 0.51,
+    "power": 0,
+    "pad": null,
+    "slot": -1,
+    "profiles": [
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      },
+      {
+        "visualScale": 1.02,
+        "maxHeight": 1.1
+      }
+    ],
+    "labels": [
+      "Mara",
+      "Brakk",
+      "Cipher",
+      "Tarik"
+    ]
+  }
+]

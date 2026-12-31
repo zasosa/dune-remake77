@@ -1,0 +1,47 @@
+[
+  {
+    "name": "Mara",
+    "skill": "Field aid",
+    "range": 250,
+    "area": 140,
+    "cd": 32,
+    "icon": "repair",
+    "hint": "Restore 180 HP to friendly troops and vehicles over six seconds."
+  },
+  {
+    "name": "Brakk",
+    "skill": "Breach",
+    "range": 142,
+    "area": 75,
+    "cd": 38,
+    "icon": "target",
+    "hint": "Attach a two-second charge to an enemy building or ground vehicle. Nearby enemies take splash damage."
+  },
+  {
+    "name": "Cipher",
+    "skill": "EMP",
+    "range": 258,
+    "area": 136,
+    "cd": 34,
+    "icon": "bolt",
+    "hint": "Disable enemy vehicles, aircraft and defense towers for six seconds."
+  },
+  {
+    "name": "Tarik",
+    "skill": "Worm caller",
+    "range": 232,
+    "area": 90,
+    "cd": 42,
+    "icon": "radar",
+    "hint": "Place on sand. In three seconds a worm swallows all ground units in the ring, including yours."
+  },
+  {
+    "name": "Tarik",
+    "skill": "Sand pulse",
+    "range": 232,
+    "area": 130,
+    "cd": 26,
+    "icon": "radar",
+    "hint": "Worms are off. Slow enemy ground units for eight seconds."
+  }
+]
