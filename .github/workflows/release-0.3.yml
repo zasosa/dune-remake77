@@ -1,0 +1,76 @@
+name: Publish Sunrift Skirmish v0.3
+on:
+  push:
+    branches: [release/0.3]
+    paths: [.github/workflows/release-0.3.yml]
+
+permissions:
+  contents: write
+concurrency: sunrift-release-0.3
+
+jobs:
+  publish:
+    if: github.repository == 'zasosa/dune-remake77'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_REPO: zasosa/dune-remake77
+      GH_TOKEN: ${{ github.token }}
+      SOURCE: 3eb80b4fb69478b10e7dcd3a5dde5233a346d8c3
+      REL: repos/zasosa/dune-remake77/releases/505651953
+      WIN: Sunrift-Windows-0.3
+    steps:
+      - name: Check the existing draft and the three completed attachments
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "$REL" | jq -e '.draft and .tag_name=="v0.3" and .name=="Sunrift Skirmish v0.3"'
+          gh api "$REL/assets" > files.json
+          jq -e '.[] | select(.id==979330677 and .state=="uploaded" and .digest=="sha256:249ccb5cd5596db86bf6b71870b10b80df214e87cafb7273c7c48c6d60ce7234") | .name' files.json
+          mkdir bundle
+          cd bundle
+          for f in SHA256SUMS.txt Sunrift-Mac-0.3.zip Sunrift-Godot-0.3.zip; do
+            id=$(jq -er --arg f "$f" '.[] | select(.name==$f and .state=="uploaded") | .id' ../files.json)
+            gh api -H "Accept: application/octet-stream" "repos/zasosa/dune-remake77/releases/assets/$id" > "$f"
+          done
+          echo '249ccb5cd5596db86bf6b71870b10b80df214e87cafb7273c7c48c6d60ce7234  SHA256SUMS.txt' | sha256sum -c -
+          sha256sum -c --ignore-missing SHA256SUMS.txt
+          if jq -e '.[] | select(.id==979355967 and .state=="uploaded")' ../files.json >/dev/null; then
+            gh api -H "Accept: application/octet-stream" repos/zasosa/dune-remake77/releases/assets/979355967 > "$WIN.zip"
+          fi
+      - name: Restore an interrupted Windows download using the shared game pack
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f "bundle/$WIN.zip" ]]; then exit 0; fi
+          # These exports use identical external PCK data. Pair it with the stock
+          # Windows x64 release template specified in the Godot 4.5.1 preset.
+          curl -fLsS --retry 3 -o templates.tpz https://github.com/godotengine/godot/releases/download/4.5.1-stable/Godot_v4.5.1-stable_export_templates.tpz
+          echo '1998af37f1387684e2c211cdb483daf492fc64dc6b12096bddcdca25b6910c86  templates.tpz' | sha256sum -c -
+          unzip -p templates.tpz templates/windows_release_x86_64.exe > "$WIN.exe"
+          unzip -p bundle/Sunrift-Mac-0.3.zip '*.app/Contents/Resources/*.pck' > "$WIN.pck"
+          test "$(head -c 2 "$WIN.exe")" = MZ
+          test "$(head -c 4 "$WIN.pck")" = GDPC
+          zip -q "bundle/$WIN.zip" "$WIN.exe" "$WIN.pck"
+          unzip -tq "bundle/$WIN.zip"
+          cd bundle
+          sha256sum *.zip > SHA256SUMS.txt
+          gh api "$REL/assets" | jq -e 'all(.[] | select(.name=="Sunrift-Windows-0.3.zip"); .id==979355967 and .state=="starter")'
+          if gh api "$REL/assets" | jq -e 'any(.[]; .id==979355967 and .state=="starter")'; then
+            gh api --method DELETE repos/zasosa/dune-remake77/releases/assets/979355967
+          fi
+          gh release upload v0.3 "$WIN.zip"
+          gh release upload v0.3 SHA256SUMS.txt --clobber
+      - name: Verify GitHub digests and publish against the tested game commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd bundle
+          sha256sum -c SHA256SUMS.txt
+          gh api "$REL" | jq -e '.draft and .tag_name=="v0.3" and (.assets|length)==4'
+          gh api "$REL/assets" > ../remote.json
+          for f in *.zip SHA256SUMS.txt; do
+            hash=$(sha256sum "$f" | cut -d' ' -f1)
+            jq -e --arg f "$f" --arg digest "sha256:$hash" 'any(.[]; .state=="uploaded" and .name==$f and .digest==$digest)' ../remote.json
+          done
+          gh api --method PATCH "$REL" -f target_commitish="$SOURCE" -F draft=false --jq .html_url
